@@ -1,8 +1,8 @@
 # Daymark for Android
 
-Build a weekly routine, run a study timer, track screen time and see what you left unfinished each evening. The app uses a dark theme even when Android uses a light theme. Your history stays on your device.
+Plan a week, time a study session, keep a revision list and review where your time went. Set a smaller minimum for busy days without losing your regular target. The app uses a dark theme even when Android uses a light theme. Your history stays on your device.
 
-[Download Daymark Tracker 1.1](https://github.com/Sujeethy/daymark-android/releases/download/v1.1/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v1.1) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
+[Download Daymark Tracker 1.2](https://github.com/Sujeethy/daymark-android/releases/download/v1.2/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v1.2) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
 
 <p>
   <img src="docs/today.png" width="30%" alt="Daily routine list with sample progress">
@@ -19,9 +19,9 @@ Build a weekly routine, run a study timer, track screen time and see what you le
 | Android Accessibility service | Absent | Included |
 | Automatic app and supported website blocking | No | Yes, with consent and setup |
 
-**Scan for Tracker 1.1** on Android 9 or newer with a current Android System WebView.
+**Scan for Tracker 1.2** on Android 9 or newer with a current Android System WebView.
 
-<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 1.1">
+<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 1.2">
 
 Open the downloaded APK and review the installation prompt. Keep Play Protect enabled. Google documents [installation restrictions on apps declaring Accessibility](https://developers.google.com/android/play-protect/warning-dev-guidance). If Android blocks Shield, Tracker omits that service entirely. No build is guaranteed to install on every phone. Both editions share an application ID and signing identity, so installing one replaces the other. Installing Tracker removes Shield enforcement.
 
@@ -31,6 +31,20 @@ Open the downloaded APK and review the installation prompt. Keep Play Protect en
 2. In Settings, allow notifications for reminders and evening reviews. Alarms & reminders access helps with precise scheduling. Android can defer alerts during idle periods. The review defaults to 9:30 PM. Optional follow-ups are scheduled 15 minutes after a start reminder.
 3. Allow Usage access to estimate foreground time and unlocks. Recent usage data may be incomplete. In Tracker, open **Limits** to choose apps to measure separately. On supported phones, [Android Digital Wellbeing](https://support.google.com/android/answer/9346420) can pause apps on a separate schedule. It cannot follow a Daymark completion.
 4. In Shield, select nonessential apps or website domains, review the Accessibility disclosure, grant access if appropriate and enable protection. Test with a one-minute strict routine first. Keep study and emergency resources available.
+
+## Learning and consistency
+
+- In the routine editor, choose a category, weekdays and optional start and end dates. Dates are inclusive. End one schedule on Sunday and start a new one on Monday to make an automatic transition.
+- Set minimum, standard and bonus minutes. Meeting the minimum maintains the habit. Additional activities contribute to completion separately. Optional activities never cost consistency or block apps. You can start early or late.
+- Open a timer's details to choose a topic, aim for the minimum, or record study time away from the phone. Shield requires timer progress through the selected unlock level. The timer can continue through the standard and bonus targets.
+- Tap the learning card on Today to add a topic, search your list, change dates or mark work complete. Reviews are suggested on days 1, 3, 7, 14 and 30 after completion. Today suggests up to three. The Review tab has the whole list. A missed date never creates a new mandatory task.
+- Insights separates habit consistency from learning minutes, completed topics, solved problems and revisions. In Evening review, record sleep, meals, distractions, rest and your first step for tomorrow. Enter only unplanned minutes. Screen time alone cannot tell whether you intended to use an app.
+
+### Bring your own plan
+
+Open **Settings → Import a plan file** and choose a [Daymark JSON plan](docs/example-plan.json) under 512 KB. Save the example locally before importing. Review the schedule before confirming. Finish active timers and blocks first. This changes the schedule and review time. Earlier days, existing topics and progress on matching problem slugs stay on the phone. Settings can restore the previous schedule. The plan file is a starting schedule, not a backup of history.
+
+Plan durations are seconds in whole minutes for timers. Check-ins use a goal of 1. Weekdays run from 0 (Sunday) to 6 (Saturday). Times are local, dates use YYYY-MM-DD, and an empty date is open-ended. The optional workStart label marks a transition. Set start and until on individual schedules to define the actual change. The problems array can be empty. Problem links open in your external browser. Mark completion in Daymark manually.
 
 ## How focus works
 
@@ -59,10 +73,12 @@ $paths = @{
 ./build.ps1 -Edition Shield @paths
 ```
 
+For a private build, add `-PersonalPlan "path/to/plan.json"`. The build embeds the file in an APK under dist/Personal. Anyone who has that APK can extract the plan. Keep both files private. A fresh install applies the included plan. An upgrade prompts before switching.
+
 The script runs aapt2, javac, D8, zipalign and apksigner. The signed files are written to dist. Your first build creates your own local signing identity under .tools. Protect daymark.p12 and daymark.pass and keep them out of Git. A locally generated identity cannot update a release signed with another key.
 
 - src/Main.java contains the Android UI bridge and usage calculations. src/Plan.java and src/Reminders.java implement the schedule and alarms.
-- assets contains the shared local interface, dark styling, illustration and font. assets/mode.js and src/Shield.java provide the Shield controls and enforcement.
+- assets contains the offline HTML, CSS and JavaScript interface rendered by Android WebView. assets/learning.js handles the roadmap, target levels, imports and weekly summaries. Data is stored as JSON in Android SharedPreferences. assets/mode.js and src/Shield.java provide the Shield controls and enforcement.
 - tracker supplies an alternative manifest, Edition.java and mode.js. The Tracker build excludes Shield.java, the Accessibility metadata and the Shield UI module.
 
 ## Verification
@@ -75,6 +91,15 @@ python tests/ui.py Tracker
 python tests/ui.py Shield
 ```
 
-The tests extract the packaged interface from each APK. They check the dark theme under a light system preference, small and wide layouts, persistence, timers, counters, editing, day rollover and edition-specific controls. Tracker tests also inspect its manifest and DEX for the excluded Accessibility service. Browser tests do not establish real-device permission behavior, delivery of overnight alerts, website detection or Play Protect acceptance.
+The tests extract the packaged interface from each APK. They check the dark theme under a light system preference, small and wide layouts, persistence, timers, counters, editing, plan import and rollback, offline minutes, day rollover and edition-specific controls. Tracker tests also inspect its manifest and DEX for the excluded Accessibility service. Browser tests do not establish real-device permission behavior, delivery of overnight alerts, website detection or Play Protect acceptance.
+
+The JVM schedule tests use the Android platform JAR, a desktop org.json JAR (tested with org.json:json:20240303), and JDK 17. With the SDK paths above and json.jar in .tools, run
+
+```powershell
+New-Item -ItemType Directory -Force build/javatest | Out-Null
+$cp = ".tools/json.jar;$($paths.Platform);build/javatest"
+javac --release 8 -encoding UTF-8 -cp $cp -d build/javatest src/Plan.java tests/PlanTest.java
+java -cp $cp app.daymark.routine.PlanTest
+```
 
 The optional tests/emulator.ps1 expects Android emulator tools and the API 35 AOSP x86_64 system image installed under .tools. Manrope is distributed under the [SIL Open Font License](assets/OFL.txt).

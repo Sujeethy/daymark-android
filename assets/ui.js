@@ -41,3 +41,5 @@ const starters=[
  ['Practice guitar','music','18:00',20],['Plan tomorrow','journal','21:15'],['Sleep on time','moon','22:00'],
  ['Learn something new','star','16:00'],['Offline break','leaf','14:00',30,true]
 ].map(([name,icon,time,min,strict=false,unit,goal,step],i)=>({id:'s'+i,name,icon,time,days:'0123456',kind:min?'timer':unit?'count':'check',goal:min?min*60:goal||1,unit:unit||'',step:step||1,strict,remind:true}))
+const exampleCategories=['wake','fitness','tech','nutrition','hobby','reflection','english','general','hobby','general','sleep','hobby','general']
+starters.forEach((t,i)=>t.category=exampleCategories[i])

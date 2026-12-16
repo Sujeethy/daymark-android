@@ -61,9 +61,12 @@ public class Shield extends AccessibilityService {
         if(SystemClock.elapsedRealtime()-last<800||!getSystemService(PowerManager.class).isInteractive())return;
         String raw=Plan.raw(this);
         try{
-            if(!raw.equals(previous)||cached==null||Math.abs(now-cached.now)>800){
+            if(!raw.equals(previous)||cached==null){
                 cached=new Plan(raw,now);
                 previous=raw;
+            }else if(cached.data.optBoolean("armed")&&Math.abs(now-cached.now)>800){
+                // Re-evaluate local time without parsing every roadmap item and history entry on each poll.
+                cached=new Plan(cached.data,now);
             }
             String lock=cached.locked();
             if(lock==null)return;

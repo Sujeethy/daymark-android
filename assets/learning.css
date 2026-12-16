@@ -1,0 +1,41 @@
+.learnLink{width:100%;margin:14px 0 0;padding:14px 15px;background:#162744;border:1px solid #293f65;border-radius:18px;color:#c9dbff;text-align:left;gap:12px}
+.learnLink .copy{font-size:15px;color:#edf4ff}
+.learnLink .copy small{font-size:12px;color:#b2c8ef}
+.learnLink>svg:first-child{color:#8db4ff}
+.finished{margin:0 0 16px;color:var(--good)}
+.learnLink .copy{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.learnLink .copy small{white-space:normal}
+.choices,.duechips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.duechips{flex-wrap:nowrap;overflow:auto;scrollbar-width:none;margin-bottom:0}
+.duechips .chip{max-width:65%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;flex-shrink:0;text-align:left}
+.chip,.tick span{display:inline-flex;align-items:center;line-height:1.35;min-height:36px;max-width:100%;padding:8px 11px;border-radius:13px;font-size:12.5px;font-weight:700;background:#1e2c43;color:#bfd0ee;border:1px solid #30425e;overflow-wrap:anywhere}
+.chip.picked,.tick input:checked+span{background:#294fa5;border-color:#6a98fb;color:white}
+.tick{margin:0;position:relative;cursor:pointer}
+.tick input{opacity:0;position:absolute;inset:0;height:100%;margin:0;cursor:pointer}
+.tick input:focus-visible+span{outline:2px solid var(--blue)}
+.textBtn{min-height:44px;font-size:14px;color:var(--blue)}
+.sub{color:#97b9f6;font-size:14px}
+.roadProgress{margin:5px 0 17px;color:#dedfff;background:linear-gradient(120deg,#202f55,#262444);border:1px solid #34466e;padding:17px;border-radius:17px}
+.roadProgress .track{height:7px;margin-top:12px;background:#455580}
+.roadProgress .track i,.levels .met .track i{background:#68dec0}
+#boardList .line{justify-content:flex-start;gap:11px}
+#boardList .good .copy{color:var(--ink)}
+#boardList{min-height:160px}
+.options{margin:16px 0;padding:13px;border:var(--border);background:var(--paper);border-radius:14px}
+.options summary{color:var(--blue);font-size:14px;font-weight:750;cursor:pointer}
+.dates label,.durations label{flex:1;font-size:13px}
+.dates input,.durations input{padding:10px 7px;min-width:0;width:100%;font-size:14px;min-height:44px}
+.levels{margin:14px auto;display:flex;justify-content:space-around;gap:9px}
+.levels>div{flex:1;color:var(--muted);font-size:12px;min-width:0;text-align:left}
+.levels b{display:block;margin:4px 0;font-size:14px;color:var(--ink)}
+.levels .met b,.chip.met{color:var(--good)}
+.habitGrid{display:grid;grid-template-columns:minmax(75px,1fr) repeat(7, minmax(17px, 7.5%));gap:9px 4px;font-size:12px;align-items:center}
+.habitGrid span{overflow-wrap:anywhere}
+.habitGrid b{text-align:center;color:var(--muted);font-size:11px}
+.habitGrid button{width:100%;height:26px;border-radius:7px;background:#243047;color:var(--muted)}
+.habitGrid .hit{background:#164338;color:#63e4ba}
+.result b{font-size:13px;text-align:right;flex-shrink:0}
+#ring{width:min(56vw,240px);margin:20px auto}
+#modal section{scroll-padding-top:75px}
+#modal .line{overflow-wrap:anywhere}
+@media(max-width:365px){#modal section{padding:0 15px 20px}.chip,.tick span{padding:7px 8px;font-size:12px}.dates{gap:6px}.habitGrid{gap:7px 3px}.levels b{font-size:13px}}

@@ -1,10 +1,10 @@
 const withShield=true
-const locked=()=>tasks().filter(t=>state.armed&&t.strict&&!done(t)&&!record(today).exits[t.id]&&(live(t)||record(today).started[t.id]||Date.now()>=+new Date(today+'T'+t.time)))
+const locked=()=>tasks().filter(t=>state.armed&&blockMode(t)!=='off'&&value(t)<blockGoal(t)&&!record(today).exits[t.id]&&(live(t)||record(today).started[t.id]||Date.now()>=+new Date(today+'T'+t.time)))
 const enabled=()=>state.armed&&access.service&&(state.apps.length+state.sites.length>0)
 function shield(){
   const locks=locked()
   return '<h1>Shield</h1><div class="panel pad"><div class="row"><h2>'+svg('shield')+(enabled()?locks.length?'Blocking now':'Ready':state.armed?'Setup needed':'Shield off')+'</h2>'+
-    btn('arm',state.armed?'Turn off':'Enable','soft')+'</div><p>Strict routines block your list when due or started early. Pausing keeps the block. Finish every active goal to unlock, or wait until local midnight.</p>'+
+    btn('arm',state.armed?'Turn off':'Enable','soft')+'</div><p>Protection starts when due or started early. Pausing keeps the block until each minimum or standard you chose is met, or midnight.</p>'+
     (locks.length?'<div class="warn">'+locks.map(t=>esc(t.name)).join(' · ')+'</div>'+btn('exit','Emergency exit','manage danger'):'')+
     permission('service','Daymark Shield','Allow in Android Accessibility')+
     '<p>Returns you Home after a match. Android settings, home and calling remain accessible.</p></div>'+
@@ -12,7 +12,7 @@ function shield(){
     '<h3>Blocked sites</h3>'+state.sites.map((host,i)=>'<div class="row domain">'+esc(host)+icon('siteRemove:'+i,'close','Remove '+host)+'</div>').join('')+
     '<div class="row"><input type="url" id="site" placeholder="example.com" aria-label="Website domain">'+btn('siteAdd','Add','soft')+'</div>'+
     '<p>Includes subdomains. Works only with visible, recognized address bars in Chrome, Brave, Edge and Firefox. Hidden bars and private or embedded tabs can slip through. Block the browser app for stronger coverage.</p></div>'+
-    '<h2 class="space">Strict routines</h2><div class="panel pad">'+(state.plan.filter(t=>t.strict).map(t=>btn('edit:'+t.id,esc(t.name)+'<em>'+time(t.time)+'</em>'+svg('right',16),'line')).join('')||'<p>No strict routines yet.</p>')+btn('templates','Manage routines','manage')+'</div>'
+    '<h2 class="space">Protected routines</h2><div class="panel pad">'+(tasks().filter(t=>blockMode(t)!=='off').map(t=>btn('edit:'+t.id,esc(t.name)+'<em>'+time(t.time)+' · '+blockMode(t)+'</em>'+svg('right',16),'line')).join('')||'<p>No strict routines yet.</p>')+btn('templates','Manage routines','manage')+'</div>'
 }
 function emergency(){
   escapeTime=Date.now()+20000

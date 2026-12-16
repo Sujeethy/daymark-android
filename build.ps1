@@ -1,5 +1,6 @@
 param(
     [ValidateSet('Tracker','Shield')][string]$Edition='Tracker',
+    [string]$PersonalPlan,
     [string]$Jdk="C:/Program Files/Java/jdk-17",
     [string]$Tools="$PSScriptRoot/.tools/android-15",
     [string]$Platform="$PSScriptRoot/.tools/android-35/android.jar"
@@ -29,6 +30,18 @@ if($Edition -eq 'Tracker'){
     $sources+='tracker/Edition.java'
 }else{
     $sources+=@('src/Edition.java','src/Shield.java')
+}
+if($PersonalPlan){
+    if($Edition -eq 'Shield'){
+        $assets="$work/assets"
+        New-Item -Type Directory -Force $assets | Out-Null
+        Copy-Item -Path assets/* -Destination $assets
+    }
+    New-Item -Type Directory -Force dist/Personal | Out-Null
+    $apk="dist/Personal/Daymark-$Edition-Personal.apk"
+    Copy-Item -LiteralPath $PersonalPlan -Destination "$assets/personal.json"
+}elseif(Test-Path "$assets/personal.json"){
+    throw "Private plan found in public assets."
 }
 Invoke-BuildStep "$Tools/aapt2.exe" compile --dir $resources -o "$work/res.zip"
 Invoke-BuildStep "$Tools/aapt2.exe" link -I $Platform --manifest $manifest -A $assets --java $work -o "$work/base.apk" "$work/res.zip"

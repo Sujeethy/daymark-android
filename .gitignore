@@ -4,6 +4,8 @@ dist/
 *.apk
 *.pem
 .env
+personal.json
+Daymark-plan.json
 build/
 *.jks
 *.p12

@@ -86,12 +86,54 @@ public class Main extends Activity {
         try{PackageManager pm=getPackageManager();return pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();}
         catch(Exception e){return pkg;}
     }
+    // Read only a user-selected document. Never navigate the WebView to an external URI.
+    private String readPlan(InputStream input) throws IOException {
+        if(input==null) throw new IOException();
+        try(InputStream stream=input; ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buf=new byte[8192];
+            int n;
+            while((n=stream.read(buf))!=-1){
+                if(out.size()+n>512*1024)throw new IOException();
+                out.write(buf,0,n);
+            }
+            return out.toString("UTF-8");
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=41||result!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        new Thread(()->{
+            try{
+                if(!"content".equals(uri.getScheme()))throw new IOException();
+                String raw=readPlan(getContentResolver().openInputStream(uri));
+                runOnUiThread(()->web.evaluateJavascript("window.previewPlan("+JSONObject.quote(raw)+")",null));
+            }catch(Exception ex){
+                runOnUiThread(()->Toast.makeText(Main.this,"Choose a Daymark JSON plan under 512 KB.",Toast.LENGTH_LONG).show());
+            }
+        },"PlanImport").start();
+    }
     final class Bridge {
+        @JavascriptInterface public String personalPlan(){
+            try{return readPlan(getAssets().open("personal.json"));}
+            catch(IOException ignored){return "";}
+        }
+        @JavascriptInterface public void problem(String slug){
+            if(slug==null||!slug.matches("[a-z0-9-]{1,150}"))return;
+            runOnUiThread(()->{
+                try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://leetcode.com/problems/"+slug+"/"))); }
+                catch(ActivityNotFoundException ex){Toast.makeText(Main.this,"No browser available",Toast.LENGTH_SHORT).show();}
+            });
+        }
         @JavascriptInterface public String load(){return Plan.raw(Main.this);}
         @JavascriptInterface public boolean save(String raw){
             try{
                 new Plan(raw,System.currentTimeMillis());
-                if(!Plan.prefs(Main.this).edit().putString("state",raw).commit())return false;
+                SharedPreferences prefs=Plan.prefs(Main.this);
+                SharedPreferences.Editor edit=prefs.edit();
+                if(!prefs.contains("beforeV2") && prefs.contains("state") && !new JSONObject(Plan.raw(Main.this)).has("version"))
+                    edit.putString("beforeV2",Plan.raw(Main.this));
+                if(!edit.putString("state",raw).commit())return false;
                 Reminders.schedule(Main.this);
                 return true;
             }catch(Exception e){return false;}
@@ -106,6 +148,9 @@ public class Main extends Activity {
                 try{
                     Intent i=new Intent();
                     switch(option){
+                        case "import":
+                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),41);return;
                         case "usage": i.setAction(Settings.ACTION_USAGE_ACCESS_SETTINGS);break;
                         case Edition.ACTION:i.setAction(Edition.SETTINGS);break;
                         case "exact":

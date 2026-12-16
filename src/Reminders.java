@@ -39,23 +39,31 @@ public class Reminders extends BroadcastReceiver {
                 boolean any=false;
                 for(int i=0;i<plan.length();i++){
                     JSONObject task=plan.getJSONObject(i);
-                    if(!task.optString("days").contains(""+(d.getDayOfWeek().getValue()%7))) continue;
+                    if(!Plan.active(task,d))continue;
                     any=true;
                     String id=task.optString("id");
-                    if(offset==0 && p.done(task))continue;
+
                     if(offset==0 && p.running(task)){
                         if(p.end(task)<=Plan.at(d.plusDays(1),"00:00"))n.offer(p.end(task),"finish",id,p.now);
-                    }else if(task.optBoolean("remind")){
+                    }else if(task.optBoolean("remind") && (offset>0||!p.done(task))){
                         long time=Plan.at(d,task.optString("time"));
                         n.offer(time,"start",id,p.now);
-                        if(task.optBoolean("strict")&&time+900000<Plan.at(d.plusDays(1),"00:00"))
+                        if(task.optBoolean("follow",task.optBoolean("strict"))&&time+900000<Plan.at(d.plusDays(1),"00:00"))
                             n.offer(time+900000,"late",id,p.now);
                     }
                 }
                 if(any)n.offer(Plan.at(d,p.data.optString("night","21:30")),"review","",p.now);
                 if(n.at<Long.MAX_VALUE)break;
             }
-            if(n.kind==null)return;
+            // Wake for a plan starting beyond the normal look-ahead window.
+            if(n.kind==null){
+                JSONArray plan=Plan.list(p.data,"plan");
+                for(int j=0;j<plan.length();j++){
+                    String start=plan.getJSONObject(j).optString("start");
+                    if(!start.isEmpty())n.offer(Plan.at(LocalDate.parse(start),"00:00"),"refresh","",p.now);
+                }
+                if(n.kind==null)return;
+            }
             intent.putExtra("when",n.at).putExtra("kind",n.kind).putExtra("id",n.id);
             PendingIntent pi=PendingIntent.getBroadcast(c,0,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             if(exact(c)){
@@ -82,18 +90,21 @@ public class Reminders extends BroadcastReceiver {
             Plan p=new Plan(c);
             if(!p.data.optBoolean("alerts")||p.now-when>10800000L)return;
             // Group reminders with equal deadlines and include any that fell due while Android deferred this alarm.
+            long review=Plan.at(p.date,p.data.optString("night","21:30"));
             for(JSONObject t:p.tasks){
                 String name=t.optString("name"),id=t.optString("id");
                 if(p.running(t)&&p.end(t)<=p.now&&p.end(t)>=when){
-                    notify(c,name+" complete","Your focus timer finished. Review your progress.","today",id.hashCode());
+                    notify(c,name+" · timer finished","Review your progress or continue the session.","today",id.hashCode());
                 }else if(!p.done(t)&&!p.running(t)&&t.optBoolean("remind")){
                     long time=Plan.at(p.date,t.optString("time"));
-                    if(time>=when&&time<=p.now)notify(c,"Time for "+name,"Open your routine to get started.","today",id.hashCode());
-                    else if(t.optBoolean("strict")&&time+900000>=when&&time+900000<=p.now)
-                        notify(c,name+" is still open","Start now to finish your protected routine.","today",id.hashCode());
+                    if(time>=when&&time<=p.now){
+                        if(time!=review||!"reflection".equals(t.optString("category")))
+                            notify(c,"Time for "+name,"Open your routine to get started.","today",id.hashCode());
+                    }
+                    else if(t.optBoolean("follow",t.optBoolean("strict"))&&time+900000>=when&&time+900000<=p.now)
+                        notify(c,name+" is still open","A short session counts too.","today",id.hashCode());
                 }
             }
-            long review=Plan.at(p.date,p.data.optString("night","21:30"));
             if(review>=when&&review<=p.now)notify(c,"Your evening review",p.summary(),"review",78);
         }catch(Exception e){Log.w("Daymark","Reminder unavailable",e);}
         finally{schedule(c);}

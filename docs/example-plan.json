@@ -1,0 +1,40 @@
+{
+  "format": "daymark-plan-1",
+  "name": "Weekday study",
+  "night": "21:00",
+  "workStart": "",
+  "buffers": [],
+  "routines": [
+    {
+      "name": "Practice algorithms",
+      "icon": "study",
+      "category": "dsa",
+      "kind": "timer",
+      "days": "135",
+      "time": "17:00",
+      "start": "",
+      "until": "",
+      "minimum": 300,
+      "goal": 1200,
+      "bonus": 2400,
+      "habit": true,
+      "optional": false,
+      "remind": true,
+      "block": "off"
+    }
+  ],
+  "problems": [
+    {
+      "number": 20,
+      "slug": "valid-parentheses",
+      "title": "Valid Parentheses",
+      "pattern": "Stack",
+      "difficulty": "Easy",
+      "original": "",
+      "target": "",
+      "solved": false,
+      "completed": "",
+      "notes": ""
+    }
+  ]
+}

@@ -20,6 +20,15 @@ final class Plan {
         for(int i=0;i<a.length();i++) if(a.optString(i).equals(s)) return true;
         return false;
     }
+    static boolean active(JSONObject task, LocalDate d){
+        String iso=d.toString(), start=task.optString("start"), until=task.optString("until");
+        return (start.isEmpty()||iso.compareTo(start)>=0) && (until.isEmpty()||iso.compareTo(until)<=0)
+            && task.optString("days").contains(""+(d.getDayOfWeek().getValue()%7));
+    }
+    static int minimum(JSONObject task){
+        int min=task.optInt("minimum");
+        return min>0?min:task.optInt("goal");
+    }
     static long at(LocalDate d, String time) {
         return d.atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
@@ -28,43 +37,51 @@ final class Plan {
     final LocalDate date;
     final ArrayList<JSONObject> tasks = new ArrayList<>();
     Plan(Context c) throws JSONException { this(raw(c),System.currentTimeMillis()); }
-    Plan(String json, long t) throws JSONException {
+    Plan(String json, long t) throws JSONException { this(new JSONObject(json), t); }
+    Plan(JSONObject json, long t) throws JSONException {
         now=t;
         date=Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate();
-        data=new JSONObject(json);
+        data=json;
         timer=object(data,"session");
         day=object(object(data,"history"),date.toString());
         JSONArray plan=list(data,"plan");
         for(int i=0;i<plan.length();i++){
             JSONObject task=plan.getJSONObject(i);
-            if(task.optString("days").contains(""+(date.getDayOfWeek().getValue()%7))) tasks.add(task);
+            if(active(task,date))tasks.add(task);
         }
     }
     int value(JSONObject task) {return object(day,"values").optInt(task.optString("id"));}
     boolean running(JSONObject task) {
         return date.toString().equals(timer.optString("date")) && task.optString("id").equals(timer.optString("id"));
     }
-    long end(JSONObject task) { return timer.optLong("start") + (task.optInt("goal")-value(task))*1000L; }
-    boolean done(JSONObject task) { return value(task)>=task.optInt("goal") || (running(task)&&now>=end(task)); }
+    int target(JSONObject task){return timer.optInt("limit",task.optInt("goal"));}
+    long end(JSONObject task){return timer.optLong("start")+(target(task)-value(task))*1000L;}
+    int actual(JSONObject task){
+        if(!running(task))return value(task);
+        long seconds=Math.max(0L,now-timer.optLong("start"))/1000L;
+        return (int)Math.min(target(task),value(task)+seconds);
+    }
+    boolean done(JSONObject task){return actual(task)>=minimum(task);}
+    boolean protectedNow(JSONObject t){
+        String block=t.optString("block",t.optBoolean("strict")?"standard":"off");
+        return !"off".equals(block)&&actual(t)<("minimum".equals(block)?minimum(t):t.optInt("goal"));
+    }
     String locked() {
         if(!data.optBoolean("armed"))return null;
-        for(JSONObject task:tasks) {
+        for(JSONObject task:tasks){
             String id=task.optString("id");
-            if(task.optBoolean("strict") && !done(task) && !object(day,"exits").has(id)
-                && (running(task)||object(day,"started").has(id)||now>=at(date,task.optString("time"))))
+            if(protectedNow(task)&&!object(day,"exits").has(id)
+                &&(running(task)||object(day,"started").has(id)||now>=at(date,task.optString("time"))))
                 return task.optString("name");
         }
         return null;
     }
-    String summary() {
-        int finished=0, missing=0;
-        for(JSONObject t:tasks) {
-            if(done(t)) finished++;
-            else if("timer".equals(t.optString("kind"))) {
-                long left=running(t)?end(t)-now:(t.optInt("goal")-value(t))*1000L;
-                missing+=(int)Math.ceil(left/60000.0);
-            }
+    String summary(){
+        int met=0,total=0;
+        for(JSONObject t:tasks)if(!t.optBoolean("optional")&&t.optBoolean("habit",true)){
+            total++;
+            if(done(t))met++;
         }
-        return finished+"/"+tasks.size()+" complete. "+(finished==tasks.size()?"Every goal met.":(missing>0?missing+" min of timed goals left. ":"")+"Review today and set tomorrow’s first step.");
+        return (total>0?met+"/"+total+" habits maintained. ":"")+"What did you learn and enjoy? Pick one first step for tomorrow.";
     }
 }

@@ -8,7 +8,8 @@ assert edition in ('Shield','Tracker')
 out=root/'build'/('ui-'+edition)
 out.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(root/'dist'/('Daymark-'+edition+'.apk')) as apk:
-    assert {'assets/'+name for name in ['app.js','mode.js','ui.js','index.html','manrope.ttf','style.css','peaks.svg']} <= set(apk.namelist())
+    assert {'assets/'+name for name in ['app.js','mode.js','ui.js','learning.js','learning.css','index.html','manrope.ttf','style.css','peaks.svg']} <= set(apk.namelist())
+    assert 'assets/personal.json' not in apk.namelist()
     for item in apk.namelist():
         if item.startswith('assets/'):
             apk.extract(item,out)
@@ -48,6 +49,7 @@ with sync_playwright() as p:
     click('do:s2')
     page.reload()
     assert page.evaluate('record(today).values.s2')>=125
+    assert page.evaluate('stats(today).learning')>=125
     click('add')
     assert page.evaluate("getComputedStyle(document.querySelector('#modal section')).backgroundColor")=='rgb(21, 30, 45)'
     shot('editor')
@@ -102,6 +104,7 @@ with sync_playwright() as p:
     else:
         page.evaluate("""() => {
           state.plan[0].strict=true
+          state.plan[0].block='standard'
           state.plan[0].time='23:50'
           state.armed=true
           access.service=true
@@ -123,6 +126,40 @@ with sync_playwright() as p:
         page.clock.fast_forward(21000)
         click('release')
         assert page.evaluate('locked().length')==0
+    click('today')
+    previous=page.evaluate('state.plan[0].id')
+    sample=dict(format='daymark-plan-1', name='Example plan', night='21:00',
+                buffers=[], problems=[], routines=[dict(
+                    name='Read a chapter', icon='book', category='hobby',
+                    kind='timer', time='15:00', days='0123456', habit=True,
+                    minimum=300, goal=1200, bonus=1800, block='off')])
+    page.evaluate("previewPlan('{}')")
+    assert page.evaluate('state.plan[0].id')==previous
+    page.evaluate("data=>previewPlan(JSON.stringify(data))",sample)
+    click('acceptPlan')
+    task=page.evaluate("state.plan[0].id")
+    click('details:'+task)
+    click('offline:'+task)
+    page.fill('#offlineMinutes','35')
+    click('addMinutes:'+task)
+    page.reload()
+    assert page.evaluate('value(state.plan[0])===2100 && level(state.plan[0])==="Bonus"')
+    if edition=='Shield':
+        assert page.evaluate("""() => {
+          const task=state.plan[0]
+          task.block='standard'
+          state.armed=true
+          const canBypass=canLog({...task,id:'missing'})
+          record(today).values[task.id]=0
+          const protectedGoal=!canLog(task)
+          task.block='off'
+          return !canBypass && protectedGoal && canLog(task)
+        }""")
+    click('settings')
+    click('switchPlan')
+    click('switchPlan')
+    assert page.evaluate('state.plan[0].id')==previous
+    assert page.evaluate('record("2026-12-16").note')=='Start early'
     assert not errors,errors
     browser.close()
     print('UI flows passed')
