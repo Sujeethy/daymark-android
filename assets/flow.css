@@ -1,0 +1,60 @@
+header{height:60px}
+.title h1{letter-spacing:-1.4px}
+.week button{height:51px;border-radius:17px;gap:1px}
+.week{margin-bottom:14px}
+.vista{background:linear-gradient(100deg,#171933 4%,#202249b8 34%,transparent 76%),url(peaks.svg) right center/cover;border-radius:24px;position:relative;padding:18px 20px;overflow:hidden;box-shadow:inset 0 0 0 1px #c3d1ff24}
+.vista>b{font-size:15px;color:#e7ddff}
+.vista strong{display:block;font-size:40px;line-height:1.25;letter-spacing:-1.6px}
+.vista small{font-size:17px;letter-spacing:-.35px;color:#e2e4ff}
+.vista span{font-size:12px;color:#d4daf5}
+.trail{width:43%;background:#ffffff33;height:6px;border-radius:8px;margin:7px 0}
+.trail i{display:block;height:100%;background:linear-gradient(90deg,#91afff,#8ef4d5);border-radius:8px;animation:grow .5s both;transform-origin:left}
+.xp{position:absolute;right:13px;top:13px;background:#15182dd9;color:#ffe09b;border:1px solid #ffde8b44;font-size:13px;padding:7px 11px;border-radius:22px}
+.stars{position:absolute;right:38%;top:20%;width:3px;height:3px;background:white;border-radius:50%;box-shadow:20px 22px white,63px 63px white,-30px 20px #a7caff,108px 16px white,69px 8px white,36px -11px white;animation:glow 3s ease-in-out infinite alternate;pointer-events:none}
+.cycle{width:100%;justify-content:flex-start;background:linear-gradient(112deg,#252447,#1d273d);color:#d7ccff;padding:14px 16px;border-radius:17px;gap:11px;margin:12px 0}
+.cycle svg:last-child{margin-left:auto}
+.learnLink{padding:12px 15px;margin:0;border-radius:17px}
+.duechips{margin:9px 0;scrollbar-width:none}
+.sectiontitle{margin:17px 0 10px}
+.tasks{padding:0 13px;border-radius:22px}
+.taskname{gap:10px}
+.taskname .badge{width:36px;height:39px;border-radius:13px}
+.taskname .copy b{font-size:15px;line-height:1.28;white-space:normal;word-break:normal;overflow-wrap:anywhere}
+.done .copy b{text-decoration:none;color:#b3c3d7}
+.doDone,.loggedBtn,.undoQuick{font-size:13px;min-height:40px;border-radius:14px;padding:0 11px;flex-shrink:0}
+.doDone{background:#193c39;color:#91ebca}
+.loggedBtn{color:var(--good);gap:4px;padding:0 3px}
+.undoQuick{font-size:12px;padding:0 4px;color:var(--muted)}
+.action.tinted{width:40px;height:40px;border-radius:14px}
+.action:before{inset:0}
+.phase{margin-bottom:14px;background:linear-gradient(145deg,#28244b,#162334)}
+.phase h2{margin-top:12px}
+#restClock,.medal{font-size:42px;display:flex;justify-content:center;align-items:center;gap:10px;padding:25px 0;color:#98ebd8;font-weight:800}
+.medal,.earned,#toast.won{color:#ffdf95}
+.medal svg{width:38px;height:38px}
+#toast.won{background:#302841;border:1px solid #ffdb854d;animation:pop .32s ease-out}
+.spark{position:fixed;left:50%;top:70%;height:10px;width:6px;z-index:999;pointer-events:none;border-radius:3px}
+#ring{width:min(53vw,240px);padding:9px;box-shadow:0 0 35px #617de024;margin:21px auto}
+#ring div{background:radial-gradient(#1e3050,#141d30)}
+#modal section{animation:pop .22s ease-out}
+@keyframes pop{from{opacity:0;translate:0 20px}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes glow{to{opacity:.23}}
+@media(max-width:360px){.taskname .badge{display:none}.taskname .copy b{font-size:14px}.doDone{padding:0 8px}.routine{gap:5px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.shortcuts{display:grid;grid-template-columns: .84fr 1.16fr;gap:9px;margin-top:12px}
+.shortcuts .cycle,.shortcuts .learnLink{min-width:0;padding:12px 11px;margin:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;font-size:14px;text-align:left}
+.shortcuts .cycle:after{content:'Timed rounds';color:#c1b9df;font-size:12px}
+.shortcuts .learnLink .copy{flex:auto;max-width:100%;font-size:14px}
+.shortcuts .learnLink .copy small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.shortcuts button>svg:last-child{display:none}
+.shortcuts .duechips{grid-column:1/-1;margin:0}
+.segments{display:flex;padding:3px;border-radius:15px;background:#171f31}
+.segments button{font-size:12px;border-radius:12px;color:#b2bdd4;padding:9px 12px}
+.segments .picked{background:#344467;color:#fff}
+.restArt{background:linear-gradient(0deg,#14203877,#10153255),url(peaks.svg) center/cover;border-radius:22px;margin:18px 0;display:grid;place-items:center;height:220px}
+#restClock{border:1px solid #abffea77;background:#09182dbc;border-radius:100%;width:155px;height:155px;font-size:35px;box-shadow:0 0 0 9px #8cd4ff14,0 0 0 22px #a5ceff12;animation:breathe 5s infinite alternate ease-in-out}
+@keyframes breathe{to{box-shadow:0 0 0 18px #8cd4ff17,0 0 0 40px #a5ceff12}}
+@media(prefers-reduced-motion:reduce){#restClock{animation:none}}
+@media(max-width:355px){.segments button{padding:8px}.shortcuts .cycle{font-size:13px}}

@@ -24,6 +24,10 @@ public class Reminders extends BroadcastReceiver {
             if(t>now && t<at){at=t;kind=name;id=key;}
         }
     }
+    static int nudges(Plan p,JSONObject t){
+        return p.data.optBoolean("repeat")&&!t.optBoolean("optional")?3:
+            t.optBoolean("follow",t.optBoolean("strict"))?1:0;
+    }
     static void schedule(Context c) {
         try {
             Plan p=new Plan(c);
@@ -33,6 +37,7 @@ public class Reminders extends BroadcastReceiver {
             if(old!=null){a.cancel(old);old.cancel();}
             if(!p.data.optBoolean("alerts")||Plan.list(p.data,"plan").length()==0)return;
             Next n=new Next();
+            n.offer(p.data.optLong("breakEnd"),"break","",p.now);
             for(int offset=0;offset<=7;offset++){
                 LocalDate d=p.date.plusDays(offset);
                 JSONArray plan=Plan.list(p.data,"plan");
@@ -48,12 +53,14 @@ public class Reminders extends BroadcastReceiver {
                     }else if(task.optBoolean("remind") && (offset>0||!p.done(task))){
                         long time=Plan.at(d,task.optString("time"));
                         n.offer(time,"start",id,p.now);
-                        if(task.optBoolean("follow",task.optBoolean("strict"))&&time+900000<Plan.at(d.plusDays(1),"00:00"))
-                            n.offer(time+900000,"late",id,p.now);
+                        for(int j=1;j<=nudges(p,task);j++){
+                            long due=time+j*900000L;
+                            if(due<Plan.at(d.plusDays(1),"00:00"))n.offer(due,"late",id,p.now);
+                        }
                     }
                 }
                 if(any)n.offer(Plan.at(d,p.data.optString("night","21:30")),"review","",p.now);
-                if(n.at<Long.MAX_VALUE)break;
+                if(n.at<Plan.at(d.plusDays(1),"00:00"))break;
             }
             // Wake for a plan starting beyond the normal look-ahead window.
             if(n.kind==null){
@@ -89,19 +96,21 @@ public class Reminders extends BroadcastReceiver {
             long when=intent.getLongExtra("when",0);
             Plan p=new Plan(c);
             if(!p.data.optBoolean("alerts")||p.now-when>10800000L)return;
+            long rest=p.data.optLong("breakEnd");
+            if(rest>=when&&rest<=p.now&&rest>0)notify(c,"Break complete","Ready for the next round?","focus",952);
             // Group reminders with equal deadlines and include any that fell due while Android deferred this alarm.
             long review=Plan.at(p.date,p.data.optString("night","21:30"));
             for(JSONObject t:p.tasks){
                 String name=t.optString("name"),id=t.optString("id");
                 if(p.running(t)&&p.end(t)<=p.now&&p.end(t)>=when){
-                    notify(c,name+" · timer finished","Review your progress or continue the session.","today",id.hashCode());
+                    notify(c,name+" · timer finished","Review your progress or continue the session.","focus",id.hashCode());
                 }else if(!p.done(t)&&!p.running(t)&&t.optBoolean("remind")){
                     long time=Plan.at(p.date,t.optString("time"));
                     if(time>=when&&time<=p.now){
                         if(time!=review||!"reflection".equals(t.optString("category")))
                             notify(c,"Time for "+name,"Open your routine to get started.","today",id.hashCode());
                     }
-                    else if(t.optBoolean("follow",t.optBoolean("strict"))&&time+900000>=when&&time+900000<=p.now)
+                    else if(time+nudges(p,t)*900000L>=when&&nudges(p,t)>0&&time+900000<=p.now)
                         notify(c,name+" is still open","A short session counts too.","today",id.hashCode());
                 }
             }

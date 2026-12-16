@@ -33,7 +33,7 @@ with sync_playwright() as p:
         page.locator('[data-act="'+action+'"]:visible').last.click(timeout=3500)
     def shot(name):
         page.clock.fast_forward(3300)
-        page.screenshot(path=str(out/(name+'.png')))
+        page.screenshot(animations='disabled',path=str(out/(name+'.png')))
         assert page.evaluate("document.body.scrollWidth<=window.innerWidth")
     open_app()
     assert page.evaluate('withShield')==(edition=='Shield')

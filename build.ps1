@@ -17,7 +17,7 @@ $apk="dist/Daymark-$Edition.apk"
 $resources='res'
 $assets='assets'
 $manifest='AndroidManifest.xml'
-$sources=@('src/Main.java','src/Plan.java','src/Reminders.java')
+$sources=@('src/Main.java','src/Countdown.java','src/Plan.java','src/Reminders.java')
 if($Edition -eq 'Tracker'){
     $manifest='tracker/AndroidManifest.xml'
     $resources="$work/res"

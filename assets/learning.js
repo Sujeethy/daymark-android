@@ -307,7 +307,7 @@ function learningAction(a,id,b){
       if(!canLog(t))return tell('Use your protected timer.')
       if(!Number.isInteger(n)||n<1||value(t)+n*60>86400)return tell('Check the number of minutes.')
       record(today).values[id]=value(t)+n*60
-      commit('Logged '+n+' minutes')
+      commit('Logged '+n+' minutes');if(done(t))celebrate(t)
       break
     }
     case 'study':board();break

@@ -56,12 +56,14 @@ public class Main extends Activity {
         web.loadUrl(BASE+"index.html");
     }
     void route(){
-        if("review".equals(getIntent().getStringExtra("page")))web.evaluateJavascript("window.openReview?.()",null);
+        if("focus".equals(getIntent().getStringExtra("page")))web.evaluateJavascript("window.showFocus?.()",null);
+        else if("review".equals(getIntent().getStringExtra("page")))web.evaluateJavascript("window.openReview?.()",null);
         else if("today".equals(getIntent().getStringExtra("page")))web.evaluateJavascript("window.home?.()",null);
         getIntent().removeExtra("page");
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);route();}
-    @Override protected void onResume(){super.onResume();Reminders.schedule(this);web.evaluateJavascript("window.refresh?.()",null);}
+    @Override protected void onResume(){super.onResume();Countdown.visible=true;Reminders.schedule(this);web.evaluateJavascript("window.refresh?.()",null);}
+    @Override protected void onStop(){Countdown.visible=false;super.onStop();}
     @Override public void onRequestPermissionsResult(int code,String[] perms,int[] results){
         super.onRequestPermissionsResult(code,perms,results);
         web.evaluateJavascript("window.refresh?.()",null);
@@ -135,13 +137,14 @@ public class Main extends Activity {
                     edit.putString("beforeV2",Plan.raw(Main.this));
                 if(!edit.putString("state",raw).commit())return false;
                 Reminders.schedule(Main.this);
+                runOnUiThread(()->Countdown.sync(Main.this));
                 return true;
             }catch(Exception e){return false;}
         }
         @JavascriptInterface public String status() throws JSONException{
             NotificationManager n=getSystemService(NotificationManager.class);
             return new JSONObject().put("notifications",n.areNotificationsEnabled()&&n.getNotificationChannel(Reminders.CHANNEL).getImportance()!=0)
-                .put("usage",usageAccess()).put("exact",Reminders.exact(Main.this)).put("service",Edition.connected()).toString();
+                .put("overlay",Settings.canDrawOverlays(Main.this)).put("usage",usageAccess()).put("exact",Reminders.exact(Main.this)).put("service",Edition.connected()).toString();
         }
         @JavascriptInterface public void request(String option){
             runOnUiThread(()->{
@@ -151,6 +154,7 @@ public class Main extends Activity {
                         case "import":
                             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),41);return;
+                        case "overlay": i.setAction(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).setData(Uri.parse("package:"+getPackageName()));break;
                         case "usage": i.setAction(Settings.ACTION_USAGE_ACCESS_SETTINGS);break;
                         case Edition.ACTION:i.setAction(Edition.SETTINGS);break;
                         case "exact":
