@@ -29,7 +29,7 @@ public class Main extends Activity {
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
             return in.consumeSystemWindowInsets();
         });
-        web.setBackgroundColor(0xfff6f8fc);
+        web.setBackgroundColor(0xff0b101a);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
@@ -99,7 +99,7 @@ public class Main extends Activity {
         @JavascriptInterface public String status() throws JSONException{
             NotificationManager n=getSystemService(NotificationManager.class);
             return new JSONObject().put("notifications",n.areNotificationsEnabled()&&n.getNotificationChannel(Reminders.CHANNEL).getImportance()!=0)
-                .put("usage",usageAccess()).put("exact",Reminders.exact(Main.this)).put("service",Shield.connected).toString();
+                .put("usage",usageAccess()).put("exact",Reminders.exact(Main.this)).put("service",Edition.connected()).toString();
         }
         @JavascriptInterface public void request(String option){
             runOnUiThread(()->{
@@ -107,7 +107,7 @@ public class Main extends Activity {
                     Intent i=new Intent();
                     switch(option){
                         case "usage": i.setAction(Settings.ACTION_USAGE_ACCESS_SETTINGS);break;
-                        case "service":i.setAction(Settings.ACTION_ACCESSIBILITY_SETTINGS);break;
+                        case Edition.ACTION:i.setAction(Edition.SETTINGS);break;
                         case "exact":
                             if(Build.VERSION.SDK_INT<31)return;
                             i.setAction(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(Uri.parse("package:"+getPackageName()));break;

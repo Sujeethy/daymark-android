@@ -1,0 +1,3 @@
+<resources>
+<string name="shield">During protected routines, Daymark checks the foreground app and supported browser address bars against your list, and returns you Home when a match is found. Processing stays on this device. You can turn this service off in Accessibility.</string>
+</resources>

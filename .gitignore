@@ -1,4 +1,9 @@
 .tools/
+dist/
+*.keystore
+*.apk
+*.pem
+.env
 build/
 *.jks
 *.p12

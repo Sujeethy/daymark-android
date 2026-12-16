@@ -55,8 +55,6 @@ function settle(pause=false){
   if(!pause&&t&&done(t,s.date))tell(t.name+' complete')
   return true
 }
-const locked=()=>tasks().filter(t=>state.armed&&t.strict&&!done(t)&&!record(today).exits[t.id]&&(live(t)||record(today).started[t.id]||Date.now()>=+new Date(today+'T'+t.time)))
-const enabled=()=>state.armed&&access.service&&(state.apps.length+state.sites.length>0)
 function stats(d){
   let ts=tasks(d),count=ts.filter(t=>done(t,d)).length,timed=ts.filter(t=>t.kind==='timer')
   let seconds=timed.reduce((n,t)=>n+value(t,d),0),target=timed.reduce((n,t)=>n+t.goal,0)
@@ -86,7 +84,7 @@ function refresh(){
 window.refresh=refresh
 function render(){
   $('top').innerHTML=btn('today',logo+'Daymark','brand')+'<div>'+icon('settings','bell','Reminders','ico'+(state.alerts&&!access.notifications?' dot':''))+icon('settings','settings','Settings')+'</div>'
-  $('nav').innerHTML=Object.entries({today:'Today',focus:'Focus',plus:'Add routine',insights:'Insights',shield:'Shield'}).map(([k,label])=>k==='plus'?icon('add','plus',label,'fab',28):btn(k,svg(k,23)+label,k===page?'active':'')).join('')
+  $('nav').innerHTML=Object.entries({today:'Today',focus:'Focus',plus:'Add routine',insights:'Insights',shield:withShield?'Shield':'Limits'}).map(([k,label])=>k==='plus'?icon('add','plus',label,'fab',28):btn(k,svg(k,23)+label,k===page?'active':'')).join('')
   $('main').innerHTML=({today:daily,focus:focusPage,insights,shield})[page]()
 }
 function strip(){
@@ -125,7 +123,7 @@ function routine(t,d){
   const action=ok?'check':t.kind==='timer'?live(t)?'pause':'play':t.kind==='count'?'plus':''
   let control=!is?'<span class="muted">'+(ok?svg('check'):d<today?svg('close',18):'')+'</span>':
     btn('do:'+t.id,action?svg(action,action==='play'?15:19):'','action '+(ok?'complete':action?'tinted':''),(ok?'Review ':action==='play'?'Start ':action==='plus'?'Log ':'Check ')+t.name)
-  return '<div class="routine '+(ok?'done':'')+'">'+btn((is?'details:':'review:')+(is?t.id:d),badge(t.icon)+'<span class="copy"><b>'+esc(t.name)+(t.strict?svg('shield',15):'')+'</b><small>'+sub+'</small>'+(v&&!ok?'<i class="track"><i style="width:'+100*v/t.goal+'%"></i></i>':'')+'</span>','taskname')+control+'</div>'
+  return '<div class="routine '+(ok?'done':'')+'">'+btn((is?'details:':'review:')+(is?t.id:d),badge(t.icon)+'<span class="copy"><b>'+esc(t.name)+(t.strict?svg(withShield?'shield':'bell',15):'')+'</b><small>'+sub+'</small>'+(v&&!ok?'<i class="track"><i style="width:'+100*v/t.goal+'%"></i></i>':'')+'</span>','taskname')+control+'</div>'
 }
 function run(t){
   if(live(t)){settle(true);commit('Paused · progress saved');return}
@@ -149,14 +147,14 @@ function focusPage(){
   return '<h1>Focus</h1>'+(t?'<section class="panel pad center"><div class="row mid">'+badge(t.icon)+'<h2>'+esc(t.name)+'</h2></div>'+
     '<div id="ring" style="--progress:'+360*value(t)/t.goal+'deg"><div><strong id="remaining">'+clock(t.goal-value(t))+'</strong><span>'+mins(t.goal)+' goal</span></div></div>'+
     btn('do:'+t.id,svg(live(t)?'pause':'play',18)+(live(t)?'Pause timer':value(t)?'Resume focus':'Start focus'),'primary')+
-    (t.strict?btn('shield',svg('shield',18)+(enabled()?'Shield enabled · pause keeps the block':'Set up blocking in Shield'),'manage'):'<p>No blocking for this routine</p>')+
+    (!withShield?btn('shield',svg('phone',18)+'Manage distractions','manage'):t.strict?btn('shield',svg('shield',18)+(enabled()?'Shield enabled · pause keeps the block':'Set up blocking in Shield'),'manage'):'<p>No blocking for this routine</p>')+
     '<p>Elapsed time counts even with your screen off. Sessions end at midnight.</p></section>':'<div class="panel pad center"><h2>No timers left today</h2><p>Create a timed routine to begin.</p>'+btn('timer','New timer','primary')+'</div>')+
     (other.length?'<h2 class="space">Other timers</h2><div class="panel tasks">'+other.map(x=>routine(x,today)).join('')+'</div>':'')+
     (t?btn('timer',svg('plus',18)+'New timer','manage'):'')
 }
 function details(t){
   let day=record(today),ok=done(t)
-  show(t.name,'<div class="row mid">'+badge(t.icon)+'<b>'+time(t.time)+(t.strict?' · Strict':'')+'</b></div>'+
+  show(t.name,'<div class="row mid">'+badge(t.icon)+'<b>'+time(t.time)+(t.strict?(withShield?' · Strict':' · Follow-up reminder'):'')+'</b></div>'+
     '<p class="center">'+(t.kind==='timer'?mins(value(t))+' of '+mins(t.goal):t.kind==='count'?value(t)+' / '+t.goal+' '+esc(t.unit):ok?'Completed':'Waiting for check-in')+'</p>'+
     (!ok?btn('do:'+t.id,t.kind==='timer'?live(t)?'Pause':'Start timer':t.kind==='count'?'Log '+t.step+' '+esc(t.unit):'Mark complete','primary'):'')+
     (value(t)&&!live(t)?btn('undo:'+t.id,t.kind==='timer'?'Reset timer':t.kind==='count'?'Subtract '+t.step+' '+esc(t.unit):'Undo check-in','soft wide'):'')+
@@ -174,8 +172,8 @@ function form(t){
     '<div class="icons">'+Object.keys(colors).map(k=>btn('badge:'+k,badge(k),t.icon===k?'picked':'',k)).join('')+'</div>'+
     '<label>Track by<select id="kind">'+[['check','Check-in'],['timer','Focus timer'],['count','Quantity']].map(([k,l])=>'<option value="'+k+'" '+(k===t.kind?'selected':'')+'>'+l+'</option>').join('')+'</select></label><div id="goalFields"></div>'+
     field('Start time','time',t.time,'time')+'<label>Repeat</label><div class="days">'+week.map((day,i)=>btn('weekday:'+i,day.slice(0,2),t.days.includes(i)?'picked':'',day)).join('')+'</div>'+
-    toggle('remind','Send reminder',t.remind)+toggle('strict','Strict block',t.strict)+
-    '<p>Strict routines use your Shield list from the scheduled time or first action until completion or midnight. '+(enabled()?'':'Enable Shield to enforce this.')+'</p>'+
+    toggle('remind','Send reminder',t.remind)+toggle('strict',withShield?'Strict block':'Follow up after 15 min',t.strict)+
+    (withShield?'<p>Strict routines use your Shield list from the scheduled time or first action until completion or midnight. '+(enabled()?'':'Enable Shield to enforce this.')+'</p>':'<p>With reminders enabled, get a second nudge after 15 minutes if the routine is still waiting.</p>')+
     btn('save','Save routine','primary')+(find(t.id)?btn('remove:'+t.id,'Delete routine','manage danger'):''),'edit')
   $('kind').onchange=goalFields;goalFields()
 }
@@ -203,7 +201,7 @@ function saveTask(){
     Object.assign(old,t)
   }else state.plan.push(t)
   filter='All';selected=today;page='today'
-  commit(t.strict&&!enabled()?'Routine saved. Set up Shield to block distractions.':'Routine saved')
+  commit(withShield&&t.strict&&!enabled()?'Routine saved. Set up Shield to block distractions.':'Routine saved')
 }
 function templates(){
   show('Your routines','<p>Tap a routine to edit its schedule. Changes apply from today.</p>'+
@@ -219,47 +217,22 @@ function permission(k,title,desc){
 }
 function settings(){
   show('Settings','<h3>Reminders</h3>'+toggle('alerts','Daily notifications',state.alerts)+field('Evening review','night',state.night,'time')+
-    '<p>Alerts at routine start, timer completion and review time. Strict routines with reminders get a second nudge after 15 minutes.</p>'+
-    '<h3>Android access</h3>'+permission('notifications','Notifications','Routine and review alerts')+permission('exact','Alarms & reminders','Without access, alerts may arrive late.')+permission('usage','Usage access','Screen time and unlocks')+permission('service','Accessibility','Daymark Shield')+
+    '<p>Alerts at routine start, timer completion and review time. Routines with follow-ups get a second nudge after 15 minutes.</p>'+
+    '<h3>Android access</h3>'+permission('notifications','Notifications','Routine and review alerts')+permission('exact','Alarms & reminders','Without access, alerts may arrive late.')+permission('usage','Usage access','Screen time and unlocks')+(withShield?permission('service','Accessibility','Daymark Shield'):'')+
     (access.notifications?btn('grant:test','Send a test notification','manage'):'')+
     '<h3>Personalize</h3>'+btn('templates','Manage routines'+svg('right',18),'line')+btn('examples','Browse examples'+svg('right',18),'line')+
-    '<p>Daymark 1.0 · Saved on this device only. Uninstalling clears your history.</p>','settings')
-}
-function shield(){
-  const locks=locked()
-  return '<h1>Shield</h1><div class="panel pad"><div class="row"><h2>'+svg('shield')+(enabled()?locks.length?'Blocking now':'Ready':state.armed?'Setup needed':'Shield off')+'</h2>'+
-    btn('arm',state.armed?'Turn off':'Enable','soft')+'</div><p>Strict routines block your list when due or started early. Pausing keeps the block. Finish every active goal to unlock, or wait until local midnight.</p>'+
-    (locks.length?'<div class="warn">'+locks.map(t=>esc(t.name)).join(' · ')+'</div>'+btn('exit','Emergency exit','manage danger'):'')+
-    permission('service','Daymark Shield','Allow in Android Accessibility')+
-    '<p>Returns you Home after a match. Android settings, home and calling remain accessible.</p></div>'+
-    '<h2 class="space">Distractions</h2><div class="panel pad">'+btn('apps',svg('phone')+'Blocked apps <em>'+state.apps.length+'</em>'+svg('right',16),'line')+
-    '<h3>Blocked sites</h3>'+state.sites.map((host,i)=>'<div class="row domain">'+esc(host)+icon('siteRemove:'+i,'close','Remove '+host)+'</div>').join('')+
-    '<div class="row"><input type="url" id="site" placeholder="example.com" aria-label="Website domain">'+btn('siteAdd','Add','soft')+'</div>'+
-    '<p>Includes subdomains. Works only with visible, recognized address bars in Chrome, Brave, Edge and Firefox. Hidden bars and private or embedded tabs can slip through. Block the browser app for stronger coverage.</p></div>'+
-    '<h2 class="space">Strict routines</h2><div class="panel pad">'+(state.plan.filter(t=>t.strict).map(t=>btn('edit:'+t.id,esc(t.name)+'<em>'+time(t.time)+'</em>'+svg('right',16),'line')).join('')||'<p>No strict routines yet.</p>')+btn('templates','Manage routines','manage')+'</div>'
+    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 1.1 · Saved on this device only. Uninstalling clears your history.</p>','settings')
 }
 function appList(){
   if(!phone)return tell('App selection is available in the Android app.')
   apps=JSON.parse(phone.apps()).sort((a,b)=>a.name.localeCompare(b.name))
   for(const pkg of state.apps)if(!apps.some(a=>a.pkg===pkg))apps.unshift({name:pkg,pkg})
-  show('Blocked apps','<input type="search" id="search" placeholder="Find an app" aria-label="Find an app"><div id="choices"></div>'+btn('close','Done','primary'),'apps')
+  show(withShield?'Blocked apps':'Apps to track','<input type="search" id="search" placeholder="Find an app" aria-label="Find an app"><div id="choices"></div>'+btn('close','Done','primary'),'apps')
   $('search').oninput=choices;choices()
 }
 function choices(){
   $('choices').innerHTML=apps.map(({pkg,name},i)=>name.toLowerCase().includes($('search').value.toLowerCase())?toggle('pkg'+i,esc(name),state.apps.includes(pkg)):'').join('')||'<p>No apps found.</p>'
 }
-function emergency(){
-  escapeTime=Date.now()+20000
-  show('End active blocks?','<p>This releases all current blocks for today. Other scheduled blocks still apply. The exit and reason will appear in your review.</p><textarea rows="3" id="reason" placeholder="Why do you need access?" maxlength="140"></textarea>'+btn('release','Wait 20 seconds','soft wide danger')+btn('close','Keep blocking','primary'),'exit')
-}
-function grant(key){
-  if(!phone)return tell('Open the Android app to grant device permissions.')
-  if(key==='service'&&!access.service){
-    show('Enable Daymark Shield','<p>Android Accessibility can read screen content and act on your behalf. While a strict routine is active, Daymark checks the foreground app and supported browser address bars against your list. A match sends you Home.</p><p>Daymark never saves browser addresses it reads or sends data off your phone. You can revoke access at any time.</p><p>In Accessibility, choose Daymark Shield under installed apps and enable it.</p>'+btn('agree','Agree and open Accessibility','primary')+btn('close','Cancel','manage'));return
-  }
-  phone.request(key)
-}
-
 function usage(d){
   if(!access.usage||!phone)return null
   if(d!==screenDate){screen=JSON.parse(phone.usage(d));screenDate=d}
@@ -283,8 +256,8 @@ function review(d=today){
   const msg=!s.ts.length?'No routines scheduled.':s.count===s.ts.length?'Every routine completed.':s.count===0?'Nothing checked off. What got in the way?':(s.ts.length-s.count)+' unfinished. What will you change tomorrow?'
   show('Evening review','<p>'+pretty(d)+'</p><h1>'+s.count+' / '+s.ts.length+' complete</h1><h3>'+msg+'</h3>'+
     '<div class="recap"><div class="row">Focus time <b>'+mins(s.seconds)+'</b></div><div class="row">Timed goals remaining <b>'+mins(s.target-s.seconds)+'</b></div>'+
-    (u?'<div class="row">Screen time <b>'+mins(u.total/1000)+'</b></div>'+(state.apps.length?'<div class="row">Apps on your block list <b>'+mins(waste/1000)+'</b></div>':''):permission('usage','Screen time','Usage access needed'))+'</div>'+
-    s.ts.map(t=>'<div class="row result '+(done(t,d)?'good':'')+'">'+esc(t.name)+(done(t,d)?svg('check',19):d===today?'Open':svg('close',19))+'</div>').join('')+
+    (u?'<div class="row">Screen time <b>'+mins(u.total/1000)+'</b></div>'+(state.apps.length?'<div class="row">Selected distractions <b>'+mins(waste/1000)+'</b></div>':''):permission('usage','Screen time','Usage access needed'))+'</div>'+
+    s.ts.map(t=>'<div class="row result '+(done(t,d)?'good':'')+'"><span>'+esc(t.name)+'</span>'+(done(t,d)?svg('check',19):d===today?'<span class="muted">Open</span>':svg('close',19))+'</div>').join('')+
     Object.values(day.exits).map(reason=>'<p class="warn">Emergency exit · '+esc(reason)+'</p>').join('')+
     (d===today?'<label>Tomorrow’s first step<textarea rows="3" maxlength="500" id="note" placeholder="At 7 AM I will…">'+esc(day.note)+'</textarea></label>'+btn('note','Save reflection','primary')+(record(shift(d,-1)).note?'<p>Yesterday’s plan · '+esc(record(shift(d,-1)).note)+'</p>':''):'<p>'+esc(day.note)+'</p>'),'review')
 }
@@ -292,7 +265,6 @@ window.openReview=()=>review()
 function calendar(){
   show('Choose a date',field('Date','date',selected,'date')+btn('jump','Show day','primary')+btn('today','Back to today','manage'))
 }
-function changedBlocked(){if(locked().length){tell('Finish protected routines or use Emergency exit first.');return true}return false}
 function handle(action,b){
   const [a,id]=action.split(':'),t=find(id)
   if(['today','focus','insights','shield'].includes(a)){screenDate=null;return go(a)}
@@ -316,43 +288,20 @@ function handle(action,b){
       if(a!=='example'){x.name='';x.icon=a==='timer'?'study':'star';x.time='08:00';x.goal=a==='timer'?1500:1;x.strict=a==='timer'}
       x.id='r'+Date.now();form(x);break
     }
-    case 'edit':if(live(t)||locked().includes(t))return tell('Finish this routine or release its block first.');form(clone(t));break
+    case 'edit':if(live(t)||locked().includes(t))return tell('Pause the timer or finish the active routine first.');form(clone(t));break
     case 'badge':draft.icon=id;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('picked',x===b));break
     case 'weekday':draft.days=draft.days.includes(id)?draft.days.replace(id,''):draft.days+id;b.classList.toggle('picked');break
     case 'save':saveTask();break
     case 'remove':case 'clear':
-      if(a==='clear'&&(state.session||locked().length))return tell('Finish active sessions and blocks first.')
+      if(a==='clear'&&(state.session||locked().length))return tell('Finish your active routines first.')
       show(a==='clear'?'Clear your routine list?':'Delete '+t.name+'?','<p>This removes '+(t?'the routine':'all routines')+' from today and future days. Earlier days stay in your history.</p>'+btn('confirm:'+(id||'all'),'Confirm deletion','soft wide danger')+btn('close','Cancel','manage'));break
     case 'confirm':
       if(locked().some(x=>id==='all'||x.id===id)||state.session&&(id==='all'||state.session.id===id))return tell('Active routines cannot be removed.')
       state.plan=state.plan.filter(x=>id!=='all'&&x.id!==id);commit('Routine list updated');break
     case 'settings':settings();break
     case 'grant':grant(id);break
-    case 'agree':hide();phone.request('service');break
-    case 'arm':
-      if(state.armed&&changedBlocked())return
-      if(!state.armed&&!(state.apps.length+state.sites.length))return tell('Select apps or add a website first.')
-      if(!state.armed&&!access.service)return grant('service')
-      state.armed=!state.armed;commit();break
     case 'apps':appList();break
-    case 'siteAdd':{
-      let v=$('site').value.trim()
-      try{
-        let url=new URL(v.includes('://')?v:'https://'+v)
-        let host=url.hostname.replace(/^www\./,'').replace(/\.$/,'')
-        if(!/^[a-z\d-]+(\.[a-z\d-]+)+$/.test(host)||!/^https?:$/.test(url.protocol)||url.username||url.password)throw Error()
-        if(!state.sites.includes(host))state.sites.push(host)
-        commit('Domain added')
-      }catch{tell('Enter a domain such as example.com.')}
-      break
-    }
-    case 'siteRemove':if(!changedBlocked()){state.sites.splice(+id,1);commit()}break
-    case 'exit':emergency();break
-    case 'release':
-      if(Date.now()<escapeTime)return tell('Wait for the countdown to finish.')
-      if(!$('reason').value.trim())return tell('Enter a reason for the exit.')
-      for(const t of locked())record(today).exits[t.id]=$('reason').value.trim()
-      commit('Exit recorded');break
+    default:modeAction(a,id);break
     case 'review':review(id);break
     case 'note':record(today).note=$('note').value.trim();commit('Reflection saved');break
   }
@@ -394,9 +343,6 @@ setInterval(()=>{
     for(const id of ['remaining','mini'])if($(id))$(id).textContent=clock(t.goal-v)
     if($('ring'))$('ring').style.setProperty('--progress',360*v/t.goal+'deg')
   }
-  if(dialog==='exit'){
-    const sec=Math.ceil((escapeTime-Date.now())/1000)
-    document.querySelector('[data-act=release]').textContent=sec>0?'Wait '+sec+' seconds':'Release current blocks'
-  }
+  modeTick()
 },500)
 refresh()

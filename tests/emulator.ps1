@@ -32,6 +32,3 @@ disk.dataPartition.size=2G
 vm.heapSize=192
 "@ | Set-Content .tools/avd/Daymark.avd/config.ini -Encoding ascii
 .tools/emulator/emulator.exe -avd Daymark -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2047 -memory 1536 -cores 2 -gpu off -feature -Vulkan -show-kernel -port 5582 -no-metrics
-
-
-

@@ -23,7 +23,11 @@ const paths={
  list:'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1',
  filter:'M3 7h9m4 0h5M3 17h4m4 0h10M12 5h4v4h-4zM7 15h4v4H7z'
 }
-const colors={sun:['#fff0d2','#d57900'],move:['#ffe6de','#e55e38'],water:['#ddf2ff','#0982d7'],study:['#e9e7ff','#6850da'],book:['#d6f6ee','#11816d'],moon:['#e2ebff','#355bbb'],music:['#fce1ef','#c03683'],journal:['#fff0cb','#ac7405'],leaf:['#def5df','#298b52'],star:['#ffecd5','#e06623']}
+const colors={
+  sun:['#423322','#ffbf61'],move:['#452a29','#ff967c'],water:['#153550','#72c8ff'],
+  study:['#312c50','#b3a2ff'],book:['#153a37','#70dbca'],moon:['#20355e','#aac5ff'],
+  music:['#402840','#ff9ccc'],journal:['#3c321f','#f9cf78'],leaf:['#173b30','#66e19d'],star:['#412d24','#ffaa69']
+}
 const svg=(key,w=22)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="'+(key==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(key==='insights'?3:1.85)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
 const badge=k=>'<span class="badge" style="background:'+colors[k][0]+';color:'+colors[k][1]+'">'+svg(k,24)+'</span>'
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
