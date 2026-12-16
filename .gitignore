@@ -1,0 +1,8 @@
+.tools/
+build/
+*.jks
+*.p12
+*.pass
+*.idsig
+.codex-attachments/
+__pycache__/
