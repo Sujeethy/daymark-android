@@ -29,7 +29,7 @@ public class Main extends Activity {
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
             return in.consumeSystemWindowInsets();
         });
-        web.setBackgroundColor(0xff0b101a);
+        web.setBackgroundColor(0xff101013);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);

@@ -29,6 +29,9 @@ final class Plan {
         int min=task.optInt("minimum");
         return min>0?min:task.optInt("goal");
     }
+    static String time(JSONObject task,LocalDate day){
+        return object(task,"times").optString(day.toString(),task.optString("time"));
+    }
     static long at(LocalDate d, String time) {
         return d.atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
@@ -71,7 +74,7 @@ final class Plan {
         for(JSONObject task:tasks){
             String id=task.optString("id");
             if(protectedNow(task)&&!object(day,"exits").has(id)
-                &&(running(task)||object(day,"started").has(id)||now>=at(date,task.optString("time"))))
+                &&(running(task)||object(day,"started").has(id)||now>=at(date,time(task,date))))
                 return task.optString("name");
         }
         return null;

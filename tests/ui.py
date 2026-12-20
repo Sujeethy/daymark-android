@@ -39,7 +39,7 @@ with sync_playwright() as p:
     assert page.evaluate('withShield')==(edition=='Shield')
     page.emulate_media(color_scheme='light')
     assert page.evaluate('getComputedStyle(document.documentElement).colorScheme')=='dark'
-    assert page.evaluate('getComputedStyle(document.documentElement).backgroundColor')=='rgb(11, 16, 26)'
+    assert page.evaluate('getComputedStyle(document.documentElement).backgroundColor')=='rgb(16, 16, 19)'
     shot('start')
     click('do:s0')
     click('do:s3')
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     assert page.evaluate('record(today).values.s2')>=125
     assert page.evaluate('stats(today).learning')>=125
     click('add')
-    assert page.evaluate("getComputedStyle(document.querySelector('#modal section')).backgroundColor")=='rgb(21, 30, 45)'
+    assert page.evaluate("getComputedStyle(document.querySelector('#modal section')).backgroundColor")=='rgb(29, 29, 34)'
     shot('editor')
     page.fill('#name','Practice Spanish')
     page.select_option('#kind','timer')

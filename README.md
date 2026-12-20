@@ -2,7 +2,7 @@
 
 Plan a week, time a study session, keep a revision list and review where your time went. Set a smaller minimum for busy days without losing your regular target. The app uses a dark theme even when Android uses a light theme. Your history stays on your device.
 
-[Download Daymark Tracker 1.3](https://github.com/Sujeethy/daymark-android/releases/download/v1.3/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v1.3) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
+[Download Daymark Tracker 2.0](https://github.com/Sujeethy/daymark-android/releases/download/v2.0/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v2.0) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
 
 <p>
   <img src="docs/today.png" width="30%" alt="Daily routine list with sample progress">
@@ -10,11 +10,27 @@ Plan a week, time a study session, keep a revision list and review where your ti
   <img src="docs/review.png" width="30%" alt="Evening review with sample progress">
 </p>
 
+## Finding your way around
+
+The question mark in the header opens a quick tour. The sunrise illustration changes with local time. Select a day to see that date’s progress. Tap **Correct past progress** to change the recorded totals for an earlier day. A correction changes your daily metrics and leaves the original session log intact.
+
+- Today suggests a starting point based on the schedule, current time, active session and pinned task. Use the plus in the header to add a routine.
+- Plan lets you move a reminder for one date, pin the next task or build a session that fits the minutes you have. The suggested queue allocates time toward minimums in schedule order, then distributes the remaining minutes toward standard goals. It leaves the recurring goals and alarms in place.
+- Focus records notes and distraction counts while a timer runs. Open Library → Session history to search completed and paused sessions recorded since version 2.0. The history includes only time measured by timers.
+- Insights compares 7, 14 or 30 days with the preceding period. Tap a bar to inspect that day. Weekly goals run Monday through Sunday.
+- Library holds your journal, learning plan and recall cards. Write your own prompt or create one from a topic. The first review is due tomorrow. A correct answer schedules another review in 3, 7, 14 or 30 days. An incorrect answer resets the interval to one day.
+
+<p>
+  <img src="docs/planner.png" width="30%" alt="Plan for a single day">
+  <img src="docs/library.png" width="30%" alt="Library">
+  <img src="docs/recall.png" width="30%" alt="Recall exercise">
+</p>
+
 ## Finish without running a timer
 
-On Today, tap **Done** for a check-in. For a timer, choose the total you actually completed or add exact minutes. The plus button on a counter adds one step, while Done fills the remaining target. **Undo** restores the amount before quick completion. Open a routine for more editing options. **Open** and **Done** filter the list.
+On Today, tap **Mark done** for a check-in. For a timer, choose the total you actually completed or add exact minutes. The plus button on a counter adds one step, while Mark done fills the remaining target. **Undo** restores the amount before quick completion. Open a routine for more editing options. **Open** and **Done** filter the list.
 
-While a timer is running, **Finish & save** lets you keep the time already spent and leave Focus. The minimum still counts toward consistency. Tap the star on Today for the last seven days of rewards. Completed routines earn 10 XP and bonus adds 5. Points are derived from your actual records, so toggling the same routine cannot earn duplicate points. Android's reduced-motion preference is respected when exposed by WebView.
+While a timer is running, **Finish & save** lets you keep the time already spent and leave Focus. The minimum still counts toward consistency. Tap the star on Today for the last seven days of rewards. Completed routines earn 10 XP and bonus adds 5. Points are derived from your actual records, so toggling the same routine cannot earn duplicate points. Choose a personal reward and its cost from the star button. Redeeming it records a claim against all-time XP. Correcting or deleting past progress can reduce the available balance. Rewards are self-managed and have no cash value. Android's reduced-motion preference is respected when exposed by WebView.
 
 ## Read & enjoy
 
@@ -41,9 +57,9 @@ Choose a timer to receive reading credit, then choose reading minutes, break min
 | Android Accessibility service | Absent | Included |
 | Automatic app and supported website blocking | No | Yes, with consent and setup |
 
-**Scan for Tracker 1.3** on Android 9 or newer with a current Android System WebView.
+**Scan for Tracker 2.0** on Android 9 or newer with a current Android System WebView.
 
-<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 1.3">
+<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 2.0">
 
 Open the downloaded APK and review the installation prompt. Keep Play Protect enabled. Google documents [installation restrictions on apps declaring Accessibility](https://developers.google.com/android/play-protect/warning-dev-guidance). If Android blocks Shield, Tracker omits that service entirely. No build is guaranteed to install on every phone. Both editions share an application ID and signing identity, so installing one replaces the other. Installing Tracker removes Shield enforcement.
 
@@ -113,6 +129,8 @@ python tests/ui.py Tracker
 python tests/ui.py Shield
 python tests/flow.py Tracker
 python tests/flow.py Shield
+python tests/studio.py Tracker
+python tests/studio.py Shield
 ```
 
 The tests extract the packaged interface from each APK. They check the dark theme under a light system preference, small and wide layouts, persistence, timers, counters, editing, plan import and rollback, offline minutes, day rollover and edition-specific controls. Tracker tests also inspect its manifest and DEX for the excluded Accessibility service. Browser tests do not establish real-device permission behavior, delivery of overnight alerts, website detection or Play Protect acceptance.

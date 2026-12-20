@@ -38,7 +38,7 @@ function rollover(){
 }
 const record=d=>state.history[d]||newDay()
 const tasks=(d=today)=>(d>=today?state.plan:state.archives?.find(a=>a.from<=d&&a.to>d)?.plan||[])
-  .filter(t=>scheduled(t,d)).sort((a,b)=>a.time.localeCompare(b.time))
+  .filter(t=>scheduled(t,d)).sort((a,b)=>dayTime(a,d).localeCompare(dayTime(b,d)))
 const find=id=>state.plan.find(t=>t.id===id)
 const live=t=>t&&state.session?.id===t.id
 function value(t,d=today){
@@ -56,7 +56,8 @@ function settle(pause=false){
   let t=find(s.id)
   if(t&&!pause&&s.date===today&&value(t,s.date)<sessionLimit(t))return false
   if(t)record(s.date).values[t.id]=value(t,s.date)
-  if(t&&s.date===today&&page==='focus'&&done(t))lastTimer=t.id
+  if(t&&s.date===today&&page==='focus')lastTimer=t.id
+  if(t)recordSession(t,s)
   delete state.session
   if(t&&s.date===today){completeRound(t);if(!pause&&done(t))celebrate(t)}
   return true
@@ -85,9 +86,10 @@ function refresh(){
 }
 window.refresh=refresh
 function render(){
-  $('top').innerHTML=btn('today',logo+'Daymark','brand')+'<div>'+icon('settings','bell','Reminders','ico'+(state.alerts&&!access.notifications?' dot':''))+icon('settings','settings','Settings')+'</div>'
-  $('nav').innerHTML=Object.entries({today:'Today',focus:'Focus',plus:'Add routine',insights:'Insights',shield:withShield?'Shield':'Limits'}).map(([k,label])=>k==='plus'?icon('add','plus',label,'fab',28):btn(k,svg(k,23)+label,k===page?'active':'')).join('')
-  $('main').innerHTML=({today:daily,focus:focusPage,insights,shield})[page]()
+  $('top').innerHTML=btn('today',homeLogo+'Daymark','brand')+'<div>'+icon('guide','help','Quick tour')+icon('shield','shield','Distractions')+icon('settings','settings','Settings')+icon('add','plus','Add routine','ico addNow')+'</div>'
+  $('nav').innerHTML=Object.entries({today:'Today',plan:'Plan',focus:'Focus',insights:'Insights',library:'Library'}).map(([k,label])=>btn(k,svg(({plan:'list',library:'book'})[k]||k,22)+label,k===page?'active':'')).join('')
+  $('main').innerHTML=({today:daily,plan:planner,focus:focusPage,insights,library,shield})[page]()
+  paint()
 }
 function strip(){
   let base=shift(selected,-((date(selected).getDay()+6)%7))
@@ -102,9 +104,9 @@ function daily(){
   let rows=s.ts.filter(t=>filter==='All'||(filter==='Done')===done(t,d))
   let title=is?'Today':d===shift(today,1)?'Tomorrow':d===shift(today,-1)?'Yesterday':pretty(d)
   return '<div class="row title"><h1>'+title+'</h1>'+btn('calendar',pretty(d)+svg('down',15),'datelink')+'</div>'+strip()+
-    '<div class="layout"><div>'+scene(s,d)+
-    (is&&!state.session?'<div class="shortcuts">'+(state.cycle?btn('focus',svg('book',17)+'Return to round '+state.cycle.index,'cycle'):cyclePanel()):'')+
-    todayLearning(d)+(is&&!state.session?'</div>':'')+
+    '<div class="layout"><div>'+spotlight(s,d)+
+    (is?queued()+toolsToday():d<today&&s.ts.length?btn('pastLog',svg('journal',18)+'Correct past progress','soft wide'):'')+
+    (is&&readyCards().length?btn('practice',svg('book',18)+readyCards().length+' cards to review'+svg('right',16),'banner'):'')+
     (is&&state.session?btn('focus',svg('focus')+esc(find(state.session.id).name)+'<b id="mini">'+clock(sessionLimit(find(state.session.id))-value(find(state.session.id)))+'</b>'+svg('right',16),'banner'):'')+
     (is&&locked().length?btn('shield',svg('lock',17)+(enabled()?'Shield active':'Shield needs access')+' · '+locked().length+' unfinished'+svg('right',16),'banner'):'')+
     (is&&Date.now()>=+new Date(today+'T'+state.night)&&!record(today).reflection?btn('review:'+d,svg('moon',18)+'Review today · '+(total-s.count)+' left'+svg('right',16),'banner'):'')+
@@ -116,12 +118,12 @@ function daily(){
 }
 function quick(s,d){
   if(d>today)return btn('today','Back to today','manage')
-  return '<div class="panel tools">'+btn('review:'+d,svg('moon')+'Evening review'+svg('right',17),'line')+
+  return '<div class="panel tools">'+(d===today&&state.weekTarget?weeklyGoal():'')+btn('review:'+d,svg('moon')+'Evening review'+svg('right',17),'line')+
     btn('insights',svg('focus')+mins(s.seconds)+' focused'+svg('right',17),'line')+'</div>'
 }
 function routine(t,d){
   const v=value(t,d),is=d===today,ok=done(t,d)&&!(is&&live(t))
-  let sub=time(t.time)
+  let sub=time(dayTime(t,d))
   if(t.kind==='timer')sub+=' · '+(v?mins(v)+' / ':'')+mins(t.goal)+(v?' · '+level(t,d):t.optional?' · Optional':'')
   if(t.kind!=='timer'&&t.optional)sub+=' · Optional'
   if(t.kind==='count')sub+=' · '+v+' / '+t.goal+' '+esc(t.unit)
@@ -130,8 +132,8 @@ function routine(t,d){
     btn('do:'+t.id,action?svg(action,action==='play'?15:19):'','action '+(ok?'complete':action?'tinted':''),(ok?'Review ':action==='play'?'Start ':action==='plus'?'Log ':'Check ')+t.name)
   if(is){
     if(ok)control=btn('details:'+t.id,svg('check',16)+'Done','loggedBtn')+(record(today).before?.[t.id]!=null?btn('revert:'+t.id,'Undo','undoQuick'):'')
-    else if(t.kind==='check')control=btn('do:'+t.id,svg('check',16)+'Done','doDone')
-    else if(t.kind==='count'||!protectedTimer(t)||live(t))control+=btn('finish:'+t.id,live(t)?'Finish':'Done','doDone')
+    else if(t.kind==='check')control=btn('do:'+t.id,'Mark done','doDone')
+    else if(t.kind==='count'||!protectedTimer(t)||live(t))control+=btn('finish:'+t.id,live(t)?'Finish':'Mark done','doDone')
   }
   return '<div class="routine '+(ok?'done':'')+'">'+btn((is?'details:':'review:')+(is?t.id:d),badge(t.icon)+'<span class="copy"><b>'+esc(t.name)+((withShield?blockMode(t)!=='off':t.follow??t.strict)?svg(withShield?'shield':'bell',15):'')+'</b><small>'+sub+'</small>'+(v&&!ok?'<i class="track"><i style="width:'+Math.min(100,100*v/t.goal)+'%"></i></i>':'')+'</span>','taskname')+control+'</div>'
 }
@@ -144,7 +146,7 @@ function run(t,limit=nextLimit(t)){
   if(state.session)return tell('Pause '+find(state.session.id).name+' first.')
   if(!tasks().includes(t)||t.kind!=='timer'||limit<=value(t))return
   lastTimer=''
-  state.session={id:t.id,date:today,start:Date.now(),limit}
+  state.session={id:t.id,date:today,start:Date.now(),base:value(t),limit}
   record(today).started[t.id]=true
   persist();go('focus')
 }
@@ -160,24 +162,25 @@ function act(t){
 let lastTimer=''
 function focusPage(){
   if(state.cycle&&(!state.session||state.cycle.step!=='read'))return '<h1>Read & enjoy</h1>'+cyclePanel()
-  let t=find(state.session?.id)||tasks().find(x=>x.kind==='timer'&&locked().includes(x))||tasks().find(x=>x.kind==='timer'&&!done(x))
+  let t=find(state.session?.id)||tasks().find(x=>x.id===lastTimer&&!done(x))||tasks().find(x=>x.kind==='timer'&&locked().includes(x))||tasks().find(x=>x.kind==='timer'&&!done(x))
   const limit=t&&(live(t)?sessionLimit(t):nextLimit(t))
   let other=tasks().filter(x=>x.kind==='timer'&&x!==t&&!done(x))
   const last=find(lastTimer)
   const summary=last&&!state.session&&done(last)&&last!==t?btn('details:'+last.id,svg('check',18)+'<span class="copy">'+esc(last.name)+' · '+level(last)+'<small>'+mins(value(last))+' logged · '+nextLabel(last)+'</small></span>'+svg('right',16),'banner finished'):''
-  return '<h1>Focus</h1>'+cyclePanel()+summary+(t?'<section class="panel pad center"><div class="row mid">'+badge(t.icon)+'<h2>'+esc(t.name)+'</h2></div>'+
+  return '<h1>Focus</h1>'+(state.session?cyclePanel():'')+summary+(t?'<section class="panel pad center immersion"><canvas id="landscape" width="1000" height="600" aria-hidden="true"></canvas><div class="row mid">'+badge(t.icon)+'<h2>'+esc(t.name)+'</h2></div>'+
     '<div id="ring" style="--progress:'+360*value(t)/limit+'deg"><div><strong id="remaining">'+clock(limit-value(t))+'</strong><span>'+mins(limit)+' session target</span></div></div>'+levels(t)+
     btn((live(t)?'do:':'continue:')+t.id,svg(live(t)?'pause':'play',18)+(live(t)?'Pause timer':nextLabel(t)),'primary')+
     (live(t)?btn('finish:'+t.id,'Finish & save','soft wide'):!protectedTimer(t)?btn('finish:'+t.id,'Already done? Log it','soft wide'):'')+
-    topicLinks(t)+
+    sessionPanel(t)+topicLinks(t)+
     (!withShield?btn('shield',svg('phone',18)+'Manage distractions','manage'):blockMode(t)!=='off'?btn('shield',svg('shield',18)+(enabled()?(value(t)>=blockGoal(t)?'Routine unlocked':'Shield until '+mins(blockGoal(t))):'Set up blocking in Shield'),'manage'):'<p>No blocking for this routine</p>')+
     '<p>Elapsed time counts even with your screen off. Sessions end at midnight.</p></section>':'<div class="panel pad center"><h2>No timers left today</h2><p>Create a timed routine to begin.</p>'+btn('timer','New timer','primary')+'</div>')+
+    (!state.session?cyclePanel():'')+
     (other.length?'<h2 class="space">Other timers</h2><div class="panel tasks">'+other.map(x=>routine(x,today)).join('')+'</div>':'')+
     (t?btn('timer',svg('plus',18)+'New timer','manage'):'')
 }
 function details(t){
   let day=record(today),ok=done(t)
-  show(t.name,'<div class="row mid">'+badge(t.icon)+'<b>'+time(t.time)+(withShield&&blockMode(t)!=='off'?' · Unlock at '+blockMode(t):'')+'</b></div>'+
+  show(t.name,'<div class="row mid">'+badge(t.icon)+'<b>'+time(dayTime(t))+(withShield&&blockMode(t)!=='off'?' · Unlock at '+blockMode(t):'')+'</b></div>'+
     '<p class="center">'+(t.kind==='timer'?mins(value(t))+' of '+mins(t.goal):t.kind==='count'?value(t)+' / '+t.goal+' '+esc(t.unit):ok?'Completed':'Waiting for check-in')+'</p>'+
     (t.kind==='timer'&&(!protectedTimer(t)||live(t))?btn('finish:'+t.id,live(t)?'Finish & save':'Log completed time','soft wide'):'')+
     levels(t)+(t.kind==='timer'?btn('continue:'+t.id,live(t)?'Pause':nextLabel(t),'primary')+
@@ -250,7 +253,7 @@ function settings(){
     '<h3>Android access</h3>'+permission('notifications','Notifications','Routine and review alerts')+permission('exact','Alarms & reminders','Without access, alerts may arrive late.')+permission('usage','Usage access','Screen time and unlocks')+(withShield?permission('service','Accessibility','Daymark Shield'):'')+
     (access.notifications?btn('grant:test','Send a test notification','manage'):'')+
     settingsPlan()+'<h3>Personalize</h3>'+btn('templates','Manage routines'+svg('right',18),'line')+btn('examples','Browse examples'+svg('right',18),'line')+
-    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 1.3 · Saved on this device only. Uninstalling clears your history.</p>','settings')
+    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.0 · Saved on this device only. Uninstalling clears your history.</p>','settings')
 }
 function appList(){
   if(!phone)return tell('App selection is available in the Android app.')
@@ -274,7 +277,7 @@ function breakdown(u){
 }
 function insights(){
   const days=Array.from({length:7},(_,i)=>shift(today,i-6)),summary=days.map(stats)
-  return '<h1>Insights</h1>'+weekly(days,summary)+
+  return '<h1>Insights</h1>'+patterns()+weeklyGoal()+weekly(days,summary)+
     btn('review:'+today,svg('moon')+'Evening review'+svg('right',16),'banner')+
     '<h2 class="space">Screen time today</h2>'+breakdown(usage(today))
 }
@@ -285,9 +288,11 @@ function calendar(){
 }
 function handle(action,b){
   const [a,id]=action.split(':'),t=find(id)
-  if(['today','focus','insights','shield'].includes(a)){screenDate=null;return go(a)}
+  if(['rewardEdit','saveReward','claim'].includes(a))return rewardAction(a,b)
+  if(['logbook','capture','saveScratch','interrupted'].includes(a))return captureAction(a,b)
+  if(['today','focus','insights','shield','plan','library'].includes(a)){screenDate=null;return go(a)}
   if(state.cycle&&a==='finish'&&state.cycle.id===id)return show('Finish reading?', '<p>End Read & enjoy and save the time already read?</p>'+btn('endCycle','Save & exit','primary')+btn('close','Stay in mode','manage'))
-  if(state.cycle&&['remove','confirm','clear','acceptPlan','switchPlan','reflectTime','edit','save'].includes(a))return tell('End Read & enjoy in Focus first.')
+  if(state.cycle&&['move','queueStart','remove','confirm','clear','acceptPlan','switchPlan','reflectTime','edit','save'].includes(a))return tell('End Read & enjoy in Focus first.')
   switch(a){
     case 'calendar':calendar();break
     case 'jump':case 'date':
@@ -325,13 +330,13 @@ function handle(action,b){
     case 'short':run(t,t.minimum);break
     case 'reflectTime':{
       if(!state.session){
-        state.session={id:t.id,date:today,start:Date.now(),limit:nextLimit(t)}
+        state.session={id:t.id,date:today,start:Date.now(),base:value(t),limit:nextLimit(t)}
         record(today).started[t.id]=true
         persist();render();b.textContent='Reflection timer running';b.disabled=true
       }
       break
     }
-    default:flowAction(a,id,t,b);break
+    default:studio(a,id,t,b);break
     case 'review':review(id);break
     case 'note':saveReflection();break
   }

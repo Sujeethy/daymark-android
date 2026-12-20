@@ -1,5 +1,5 @@
 const withShield=true
-const locked=()=>tasks().filter(t=>state.armed&&blockMode(t)!=='off'&&value(t)<blockGoal(t)&&!record(today).exits[t.id]&&(live(t)||record(today).started[t.id]||Date.now()>=+new Date(today+'T'+t.time)))
+const locked=()=>tasks().filter(t=>state.armed&&blockMode(t)!=='off'&&value(t)<blockGoal(t)&&!record(today).exits[t.id]&&(live(t)||record(today).started[t.id]||Date.now()>=+new Date(today+'T'+dayTime(t))))
 const enabled=()=>state.armed&&access.service&&(state.apps.length+state.sites.length>0)
 function shield(){
   const locks=locked()
@@ -12,7 +12,7 @@ function shield(){
     '<h3>Blocked sites</h3>'+state.sites.map((host,i)=>'<div class="row domain">'+esc(host)+icon('siteRemove:'+i,'close','Remove '+host)+'</div>').join('')+
     '<div class="row"><input type="url" id="site" placeholder="example.com" aria-label="Website domain">'+btn('siteAdd','Add','soft')+'</div>'+
     '<p>Includes subdomains. Works only with visible, recognized address bars in Chrome, Brave, Edge and Firefox. Hidden bars and private or embedded tabs can slip through. Block the browser app for stronger coverage.</p></div>'+
-    '<h2 class="space">Protected routines</h2><div class="panel pad">'+(tasks().filter(t=>blockMode(t)!=='off').map(t=>btn('edit:'+t.id,esc(t.name)+'<em>'+time(t.time)+' · '+blockMode(t)+'</em>'+svg('right',16),'line')).join('')||'<p>No strict routines yet.</p>')+btn('templates','Manage routines','manage')+'</div>'
+    '<h2 class="space">Protected routines</h2><div class="panel pad">'+(tasks().filter(t=>blockMode(t)!=='off').map(t=>btn('edit:'+t.id,esc(t.name)+'<em>'+time(dayTime(t))+' · '+blockMode(t)+'</em>'+svg('right',16),'line')).join('')||'<p>No strict routines yet.</p>')+btn('templates','Manage routines','manage')+'</div>'
 }
 function emergency(){
   escapeTime=Date.now()+20000

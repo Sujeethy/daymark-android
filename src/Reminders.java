@@ -51,7 +51,7 @@ public class Reminders extends BroadcastReceiver {
                     if(offset==0 && p.running(task)){
                         if(p.end(task)<=Plan.at(d.plusDays(1),"00:00"))n.offer(p.end(task),"finish",id,p.now);
                     }else if(task.optBoolean("remind") && (offset>0||!p.done(task))){
-                        long time=Plan.at(d,task.optString("time"));
+                        long time=Plan.at(d,Plan.time(task,d));
                         n.offer(time,"start",id,p.now);
                         for(int j=1;j<=nudges(p,task);j++){
                             long due=time+j*900000L;
@@ -105,7 +105,7 @@ public class Reminders extends BroadcastReceiver {
                 if(p.running(t)&&p.end(t)<=p.now&&p.end(t)>=when){
                     notify(c,name+" · timer finished","Review your progress or continue the session.","focus",id.hashCode());
                 }else if(!p.done(t)&&!p.running(t)&&t.optBoolean("remind")){
-                    long time=Plan.at(p.date,t.optString("time"));
+                    long time=Plan.at(p.date,Plan.time(t,p.date));
                     if(time>=when&&time<=p.now){
                         if(time!=review||!"reflection".equals(t.optString("category")))
                             notify(c,"Time for "+name,"Open your routine to get started.","today",id.hashCode());

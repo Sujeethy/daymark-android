@@ -1,17 +1,10 @@
 'use strict'
 const points=d=>tasks(d).reduce((sum,t)=>sum+(done(t,d)?10+(t.kind==='timer'&&t.bonus&&value(t,d)>=t.bonus?5:0):0),0)
 const star='<svg width="19" height="19" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1l3.3 7 7.7 1-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.7-1z"/></svg>'
-function scene(s,d){
- const n=s.ts.filter(t=>done(t,d)).length
- const all=s.required.length&&s.count===s.required.length
- return '<div class="vista"><div class="stars"></div>'+btn('awards',star+points(d)+' XP','xp')+
- '<b>'+(d>today?'Your plan':all?'Day complete':n?'Keep going':'A fresh start')+'</b><strong>'+n+' <small>of '+s.ts.length+' done</small></strong>'+
- '<div class="trail"><i style="width:'+100*n/(s.ts.length||1)+'%"></i></div><span>'+s.kept+' / '+s.habits+' habits · '+mins(s.seconds)+' focused</span></div>'
-}
 function awards(){
  const days=Array.from({length:7},(_,i)=>shift(selected,i-6))
  const total=days.reduce((n,d)=>n+points(d),0)
- show('Your rewards','<div class="medal">'+star+total+' XP</div><p>Last seven days through '+pretty(selected)+'. Each finished routine earns 10 XP. Reaching bonus adds 5 XP.</p>'+
+ show('Your rewards',rewardGoal()+'<div class="medal">'+star+total+' XP</div><p>Last seven days through '+pretty(selected)+'. Each finished routine earns 10 XP. Reaching bonus adds 5 XP.</p>'+
  [[10,'First step'],[50,'Finding a rhythm'],[100,'On a roll'],[250,'Mountain climber'],[500,'Summit']].map(([n,title])=>'<div class="line '+(n<=total?'earned':'muted')+'">'+star+title+'<em>'+(total>=n?'Earned':n-total+' XP left')+'</em></div>').join('')+btn('close','Back','primary'))
 }
 function celebrate(t){
@@ -103,3 +96,27 @@ function flowAction(a,id,t,b){
  }
 }
 window.showFocus=()=>go('focus')
+
+function rewardBalance(){
+ return Object.keys(state.history).reduce((sum,d)=>sum+points(d),0)-(state.claims||[]).reduce((n,r)=>n+r.price,0)
+}
+function rewardGoal(){
+ const r=state.reward,credit=rewardBalance(),last=state.claims?.at(-1)
+ return '<div class="rewardGoal">'+(r?'<div class="row"><b>'+esc(r.name)+'</b>'+btn('rewardEdit','Edit','textBtn')+'</div><div class="track"><i style="width:'+Math.max(0,Math.min(100,credit/r.price*100))+'%"></i></div><small>'+credit+' / '+r.price+' XP available</small>'+
+ (credit>=r.price?btn('claim','Redeem my reward','primary'):''):lineButton('rewardEdit','star','Choose a reward',credit+' XP available to spend'))+
+ (last?'<p>Last redeemed · '+esc(last.name)+' · '+pretty(last.date)+'</p>':'')+'</div>'
+}
+function rewardAction(a,b){
+ if(a==='rewardEdit'){
+  show('Personal reward',field('Something to look forward to','prize',state.reward?.name||'','text','maxlength="65" placeholder="A new book"')+
+   field('Cost in XP','price',state.reward?.price||100,'number')+'<p>All recorded days count toward this balance. Redeeming spends points and records the reward here. Arrange the treat yourself.</p>'+btn('saveReward','Save reward','primary'))
+ }else if(a==='saveReward'){
+  const name=$('prize').value.trim(),price=Number($('price').value)
+  if(!name||!Number.isInteger(price)||price<1||price>100000)return tell('Enter a name and a cost between 1 and 100,000 XP.')
+  state.reward={name,price};persist();awards()
+ }else if(state.reward&&rewardBalance()>=state.reward.price){
+  if(!b.dataset.confirm){b.dataset.confirm=1;b.textContent='Confirm spending '+state.reward.price+' XP';return}
+  state.claims??=[];state.claims.push({...state.reward,date:today});delete state.reward
+  persist();awards();tell('Reward redeemed · enjoy it!')
+ }
+}

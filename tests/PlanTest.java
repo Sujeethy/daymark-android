@@ -40,6 +40,10 @@ public class PlanTest {
         expect(!Plan.active(work,monday.plusDays(1)),"weekday");
         work.remove("minimum");work.remove("block");work.put("strict",true);
         expect(Plan.minimum(work)==1800&&new Plan(data.toString(),Plan.at(monday,"10:00")).locked()!=null,"backward compatibility");
+        work.put("times",new JSONObject().put(monday.toString(),"17:30"));
+        expect(new Plan(data.toString(),Plan.at(monday,"10:00")).locked()==null,"moved later today");
+        expect(new Plan(data.toString(),Plan.at(monday,"17:30")).locked()!=null,"moved reminder due");
+        expect(Plan.time(work,monday.plusDays(2)).equals("09:00"),"recurrence unchanged");
         System.out.println("Plan tests passed");
     }
 }

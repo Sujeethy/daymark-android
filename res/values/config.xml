@@ -2,8 +2,8 @@
 <style name="Daymark" parent="android:style/Theme.Material.NoActionBar">
 <item name="android:windowLightStatusBar">false</item>
 <item name="android:windowLightNavigationBar">false</item>
-<item name="android:navigationBarColor">#151e2d</item>
-<item name="android:statusBarColor">#0b101a</item>
-<item name="android:windowBackground">#0b101a</item>
-<item name="android:colorAccent">#91b4ff</item>
+<item name="android:navigationBarColor">#18181b</item>
+<item name="android:statusBarColor">#101013</item>
+<item name="android:windowBackground">#101013</item>
+<item name="android:colorAccent">#ffbf8a</item>
 </style></resources>

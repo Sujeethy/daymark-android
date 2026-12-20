@@ -172,16 +172,6 @@ function topicLinks(t){
   }
   return links
 }
-function todayLearning(d){
-  const s=stats(d)
-  const targets=state.items.filter(x=>!x.solved&&x.target===d)
-  const due=d>=today?dueItems(d):[]
-  const title=targets.length?targets[0].title+(targets.length>1?' +'+(targets.length-1):''):isBuffer(d)?'Review, catch up or rest':'Learning plan'
-  const top=[phase(d),s.learning||s.planned?mins(s.learning)+' / '+mins(s.planned):'',due.length?due.length+' reviews':''].filter(Boolean).join(' · ')
-  return btn('study',svg('book',22)+'<span class="copy">'+esc(title)+'<small>'+(top||'Topics, problems & revisions')+'</small></span>'+svg('right',17),'learnLink')+
-    (d===today&&due.length?'<div class="duechips">'+due.slice(0,3).map(x=>btn('item:'+x.id,'↻ '+esc(x.title),'chip')).join('')+'</div>':'')
-}
-
 let pickFor=''
 function itemRow(x){
   const d=x.solved?dueDate(x):x.target
@@ -261,6 +251,7 @@ function itemDetails(x){
     notesBox('itemNotes','Personal notes',x.notes,'Approach, mistakes or what to try next')+
     btn('saveItem:'+x.id,'Save changes','soft wide')+
     (x.solved?btn('reopen:'+x.id,'Reopen item','manage danger'):'')+
+    btn('fromTopic:'+x.id,'Make a recall card','soft wide')+
     btn('backBoard','Back to learning','manage'),'item')
 }
 function itemActions(a,id,b){

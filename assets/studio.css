@@ -1,0 +1,95 @@
+:root{--paper:#101013;--surface:#1d1d22;--ink:#f9f6f1;--line:#313136;--blue:#ffc394;--accent:#ffbf8a;--good:#87dfbd;--muted:#b2afb9;--border:1px solid var(--line)}
+header{height:64px}
+header div{margin:0}
+header .ico{color:#cecad0}
+header .addNow{width:36px;height:36px;background:#30251f;border-radius:50%;color:var(--blue);margin-left:4px}
+.brand{gap:6px;letter-spacing:-1.1px}
+h1,.title h1{font-size:32px;letter-spacing:-1.5px}
+.title{margin:5px 0 11px}
+.datelink{color:#ccc6be}
+.week{gap:5px}
+.week button{border-radius:24px;font-size:11px;height:55px;gap:2px}
+.week .chosen,.week .chosen b,.primary{color:#26170f;box-shadow:none}
+.week .chosen.logged:after{background:#814221}
+.horizon{isolation:isolate;position:relative;overflow:hidden;border-radius:24px;background:#37262d;display:flex;flex-direction:column;justify-content:space-between;min-height:218px}
+.horizon canvas,.shade{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.shade{background:linear-gradient(90deg,#1b1420ed 0%,#24172091 42%,transparent 78%),linear-gradient(transparent 46%,#15121be6 98%)}
+.lead{padding:21px 20px 17px}
+.lead h2{font-size:clamp(22px,6.1vw,30px);line-height:1.13;letter-spacing:-.95px;max-width:72%;min-height:2.26em;margin:9px 0 14px;text-wrap:balance;color:white;text-shadow:0 1px 16px #210e22aa}
+.over,.leadActions,.score,.score span,.launch,.queue,.slot{display:flex;align-items:center;gap:8px}
+.over{font-size:12px;color:#ffe1c7}
+.sunrise,.ghost{font-size:14px;min-height:43px;padding:0 17px;border-radius:26px}
+.sunrise{background:#ffe2c5;color:#291816}
+.ghost{background:#241d2a8a;color:#fff;border:1px solid #ffffff44}
+.score{justify-content:space-between;margin:0 18px;padding:12px 0 14px;border-top:1px solid #ffffff30;font-size:13px;color:#f3e8e5}
+.score svg{color:#ffc28c}
+.score button,.score span{gap:6px}
+.launch{gap:0;border-bottom:var(--border);padding:10px 0}
+.launch button{flex:1;min-height:40px;font-size:14px}
+.launch button+button{border-left:var(--border)}
+.launch svg,.slot>span:first-child,.line>svg:first-child{color:var(--blue)}
+.launch i{color:var(--blue);font-size:12px;font-style:normal}
+.sectiontitle{margin:16px 0 6px}
+.segments,.soft,.chip,.days button,.action.tinted,.banner,.cycle,.recap,.toggle input:not(:checked),input,textarea,select{background:#29282e;color:#e6e2e0;border-color:#39383e}
+.segments .picked,.chip.picked,.days .picked{background:#514038;color:#ffd5b0}
+.tasks{border:0;padding:0;background:transparent}
+.routine{border-color:var(--line)}
+.taskname{min-height:80px}
+.taskname .copy b{font-size:16px}
+.taskname .badge{width:41px;height:44px}
+.action.tinted{color:var(--blue);border-radius:50%}
+.doDone{background:#20342e;color:#a2e6c8;border-radius:22px}
+.loggedBtn,.done .copy b{color:var(--good)}
+nav{background:#18181bf7;height:73px;border-top:1px solid #ffffff12}
+nav button{color:var(--muted)}
+nav button.active svg{filter:drop-shadow(0 0 9px #ffad5f60)}
+#ring{box-shadow:0 0 55px #ea8b4117;background:conic-gradient(#ffc598 var(--progress),#39333a var(--progress));padding:7px}
+#ring div{background:radial-gradient(#30282b,#1d1c21)}
+#ring strong,.big{font-size:40px;letter-spacing:-1.9px;font-weight:800}
+#ring span{color:#c0b6af}
+.phase,.memory{background:linear-gradient(145deg,#403036,#211f26)}
+#restClock{color:#fff1d8}
+.queue{justify-content:space-between;margin-top:12px;padding:10px 12px;background:#2c2724;border-radius:15px;color:#ffceac}
+.slot{width:100%;padding:12px 0;border-bottom:var(--border);gap:14px}
+.slot>span:first-child{font-size:12px;width:68px;text-align:right}
+.slot .badge{width:37px;height:39px}
+.memory{padding:32px 18px;border-radius:16px;font-size:22px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
+.answer{font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bars{display:flex;gap:4px;height:112px;align-items:end;margin:20px 0 6px}
+.bar{height:100%;align-items:end;flex:1}
+.bar i{width:100%;border-radius:6px;background:linear-gradient(#ffd4a5,#ce774f);transform-origin:bottom;animation:growBar .4s ease-out}
+@keyframes growBar{from{transform:scaleY(0)}}
+#modal section{padding-bottom:30px}
+#toast{background:#393639;color:white}
+@media(max-width:360px){header .ico{width:34px}.brand{font-size:18px}.launch button{font-size:12px}.score{font-size:12px}.slot{gap:7px}.lead{padding:16px}.sunrise,.ghost{padding:0 13px}}
+@media(min-width:930px){.layout>section{margin-top:-124px}.sectiontitle{margin-top:0}nav{left:-25px}}
+@media(prefers-reduced-motion:reduce){.bar i{animation:none}}
+
+.panel+.panel,.banner+.panel{margin-top:16px}
+.immersion{position:relative;isolation:isolate}
+.immersion canvas{position:absolute;inset:0;z-index:-1;width:100%;height:350px;opacity:.72;mask-image:linear-gradient(#0007,#000 60%,transparent)}
+.immersion #ring{background:conic-gradient(#ffe2ba var(--progress),#ffffff43 var(--progress));box-shadow:0 0 0 10px #ffffff0a,0 0 0 22px #ffffff08;margin:32px auto;padding:6px}
+.immersion #ring div{background:radial-gradient(#281c25f5,#19161df5)}
+.immersion #ring strong{color:#fff8ee}
+.immersion h2{text-shadow:0 1px 8px #120916}
+#matches .line small{white-space:pre-wrap}
+#modal .sheethead h2{min-width:0}
+
+.capture{display:flex;gap:10px;margin:14px auto}
+.capture button{flex:1;border:1px solid #49454a;border-radius:16px;padding:11px 4px;color:#d5c9c1;font-size:12px}
+.previous,.entry{padding:14px 0;font-size:14px;overflow-wrap:anywhere;border-bottom:var(--border)}
+.previous p,.entry p{white-space:pre-wrap}
+.entry small{color:var(--muted)}
+.entry .row{margin-top:4px}
+.doDone{background:transparent;border:1px solid #4d5155;color:#e1dfde;font-size:12px;padding:0 10px}
+.done .badge{opacity:.7}
+@media(max-width:365px){.doDone{padding:0 7px}.taskname .badge{display:none}.taskname .copy b{font-size:14px}}
+
+.immersion canvas,.horizon canvas{object-fit:cover;object-position:75% 44%}
+nav{background:#18181b}
+@media(min-width:930px){header{height:84px}nav{height:60px;top:11px;background:none}.layout>section{margin-top:-126px}}
+.rewardGoal{padding:16px 18px;border-radius:19px;background:linear-gradient(110deg,#40302b,#312731);margin-bottom:14px;overflow-wrap:anywhere}
+.rewardGoal .row b{min-width:0}
+.rewardGoal .track{margin:13px 0;height:8px}
+.rewardGoal small{color:#e7d0bd}
+.rewardGoal .textBtn{flex-shrink:0}
