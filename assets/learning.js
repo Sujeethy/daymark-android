@@ -297,6 +297,7 @@ function learningAction(a,id,b){
       const t=find(id),n=Number($('offlineMinutes').value)
       if(!canLog(t))return tell('Use your protected timer.')
       if(!Number.isInteger(n)||n<1||value(t)+n*60>86400)return tell('Check the number of minutes.')
+      if(record(today).skips)delete record(today).skips[id]
       record(today).values[id]=value(t)+n*60
       commit('Logged '+n+' minutes');if(done(t))celebrate(t)
       break

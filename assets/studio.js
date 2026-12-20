@@ -6,37 +6,68 @@ const remaining=(t,d=today)=>Math.max(0,t.goal-value(t,d))
 const lineButton=(a,k,name,sub)=>btn(a,svg(k,20)+'<span class="copy">'+esc(name)+'<small>'+esc(sub)+'</small></span>'+svg('right',17),'line')
 const homeLogo='<svg width="33" height="33" viewBox="0 0 40 40" fill="none" stroke="#ffbb84" stroke-width="3.2" stroke-linecap="round"><path d="M4 24h32M9 30h22M16 36h8M9 23a11 11 0 0122 0M20 3v3M6 9l2 2m26-2-2 2"/></svg>'
 const readyCards=()=> (state.deck||[]).filter(c=>c.due<=today).sort((a,b)=>a.due.localeCompare(b.due))
-function nextTask(){
- const list=tasks().filter(t=>!done(t))
- const now=atMinute(new Date().toTimeString())
- return find(state.session?.id)||find(state.cycle?.id)||list.find(t=>t.id===record(today).pin)||
- list.filter(t=>dayTime(t)<=hhmm(now)&&!t.optional).pop()||list.find(t=>!t.optional)||list[0]
+function pendingQueue(d=today){
+ const timers=tasks(d).filter(t=>t.kind==='timer'&&!skipped(t,d))
+ return (state.queues?.[d]||[]).filter(q=>timers.some(t=>t.id===q.id&&value(t,d)<q.limit))
+}
+function intentLimit(t){
+ const x=pendingQueue().find(q=>q.id===t.id)
+ const pause=record(today).pause
+ if(pause?.id===t.id&&pause.limit>value(t))return pause.limit
+ return x?.limit||nextLimit(t)
+}
+const skipped=(t,d=today)=>!!record(d).skips?.[t.id]&&!done(t,d)
+const amount=(t,n)=>n+' '+esc(n===1&&['pages','steps','cups','books','reps','glasses'].includes(t.unit)?t.unit==='glasses'?'glass':t.unit.slice(0,-1):t.unit)
+const nightNow=()=>new Date().toTimeString().slice(0,5)>=state.night
+function nextTask(timersOnly=false){
+ const list=tasks().filter(t=>(!timersOnly||t.kind==='timer')&&!done(t)&&!skipped(t))
+ const now=new Date().toTimeString().slice(0,5)
+ const paused=record(today).pause
+ const explicit=find(state.session?.id)||find(state.cycle?.id)||tasks().find(x=>x.id===paused?.id&&x.kind==='timer'&&!skipped(x)&&value(x)<paused.limit)||list.find(t=>t.id===record(today).pin)||find(pendingQueue()[0]?.id)
+ if(explicit)return explicit
+ const upcoming=list.filter(t=>dayTime(t)>=now)
+ const recent=list.filter(t=>dayTime(t)<now&&atMinute(now)-atMinute(dayTime(t))<90&&!t.optional).pop()
+ if(nightNow())return upcoming[0]||null
+ return recent||upcoming.find(t=>!t.optional)||upcoming[0]||list.at(-1)
 }
 function spotlight(s,d){
- const t=d===today&&nextTask(),n=s.ts.filter(t=>done(t,d)).length
- const title=t?t.name:d>today?'Your schedule':!s.ts.length?'Make a plan':n===s.ts.length?'Day complete':pretty(d)
- const heading=d===today&&state.cycle?'Read & enjoy':t&&live(t)?'In progress':t?'Up next':d===today?'Today':'Daily summary'
- const act=d!==today?'today':!t?s.ts.length?'review:'+d:'add':state.session||state.cycle?'focus':'do:'+t.id
- const label=d!==today?'Back to today':!t?s.ts.length?'Review day':'Add routine':state.session||state.cycle?'Return to timer':t.kind==='check'?'Check in':t.kind==='count'?'Log '+t.step+' '+esc(t.unit):(value(t)?'Resume':'Start')+' · '+mins(nextLimit(t)-value(t))
+ const is=d===today,t=is&&nextTask(),n=s.ts.filter(t=>done(t,d)).length
+ const wrap=is&&!t&&s.ts.length&&n<s.ts.length
+ const title=t?t.name:d>today?'Your schedule':!s.ts.length?'Make a plan':n===s.ts.length?'Day complete':wrap?'Close out today':pretty(d)
+ const inQueue=t&&pendingQueue()[0]?.id===t.id
+ const paused=t&&record(today).pause?.id===t.id&&record(today).pause.limit>value(t)
+ const c=is&&state.cycle,active=t&&live(t)
+ const late=t&&atMinute(new Date().toTimeString())-atMinute(dayTime(t))>=90
+ let heading=c?(c.step==='enjoy'?(state.breakEnd>Date.now()?'On a break':'Break complete'):c.step==='rest'?'Reading saved':'Reading'):active?'In progress':paused?'Paused':inQueue?'Next in queue':t?late?'Catch up':'Up next':is?'Today':'Daily summary'
+ const resting=c&&c.step==='enjoy'&&state.breakEnd>Date.now()
+ const resumeAfterBreak=c?.single&&c.limit>value(t)
+ const cycleAction=resting?'focus':c?.single?resumeAfterBreak?'restDone:resume':'restDone':c?.step==='rest'?'rest':c?.step==='read'?'resumeCycle':'nextRead'
+ const cycleLabel=resting?'View break':c?.single?resumeAfterBreak?'Resume timer':'Done':c?.step==='rest'?'Take a break':c?.step==='read'?'Resume reading':'Start next round'
+ const act=!is?'today':!t?s.ts.length?'review:'+d:'add':active?'focus':c?cycleAction:inQueue?'queueStart':paused?'continue:'+t.id:'do:'+t.id
+ const label=!is?'Back to today':!t?s.ts.length?'Review day':'Add routine':active?'Open timer':c?cycleLabel:t.kind==='check'?'Check in':t.kind==='count'?'Log '+amount(t,t.step):(value(t)||paused?'Resume':'Start')+' · '+mins(Math.ceil((intentLimit(t)-value(t))/60)*60)+(paused?' left':'')
+ const clockLabel=active?'<b id="mini">'+clock(sessionLimit(t)-value(t))+'</b>':resting?'<b id="restClock">'+clock(Math.ceil((state.breakEnd-Date.now())/1000))+'</b>':paused?' · '+mins(value(t))+' saved':t&&!c?' · '+time(dayTime(t)):''
+ const note=paused&&record(today).sessions?.filter(x=>x.id===t.id).at(-1)?.notes
+ const quick=t&&!active&&!c&&!locked().includes(t)&&!protectedTimer(t)
  return '<section class="horizon"><canvas width="1000" height="600" id="landscape" aria-hidden="true"></canvas><div class="shade"></div><div class="lead">'+
- '<div class="over">'+svg('clock',15)+heading+(t&&!state.session?' · '+time(dayTime(t)):'')+'</div><h2>'+esc(title)+'</h2>'+
- '<div class="leadActions">'+btn(act,svg(t&&t.kind==='timer'?'play':!t?'right':'check',15)+label,'sunrise')+
- (t&&!state.session&&!state.cycle?btn('details:'+t.id,'Details','ghost'):'')+'</div></div>'+
+ '<div class="over">'+svg('clock',15)+heading+clockLabel+'</div><h2>'+esc(title)+'</h2>'+(note?'<div class="resumeNote">'+esc(note)+'</div>':'')+
+ '<div class="leadActions">'+btn(act,svg(act==='restDone'?'check':t&&t.kind==='timer'?'play':!t?'right':'check',15)+label,'sunrise')+
+ (quick&&t.kind!=='check'?btn('finish:'+t.id,'Mark done','ghost'):active?btn('do:'+t.id,'Pause','ghost'):wrap?btn('tomorrow','Tomorrow','ghost'):'')+
+ (quick&&!paused?btn('skip:'+t.id,'Skip','ghost'):'')+'</div></div>'+
  '<div class="score">'+btn('filterBy:Done',svg('check',17)+n+' of '+s.ts.length)+'<span>'+svg('focus',17)+mins(s.seconds)+'</span>'+btn('awards',star+points(d)+' XP')+'</div></section>'
 }
 function toolsToday(){
  const count=dueItems().length
- return '<div class="launch">'+btn(state.cycle||state.session?'focus':'cycle',svg('book',18)+(state.cycle||state.session?'Current session':'Read & enjoy'))+
+ return '<div class="launch">'+(state.cycle||state.session?btn('logbook',svg('list',18)+'Session history'):btn('cycle',svg('book',18)+'Read & enjoy'))+
  btn('study',svg('study',20)+'Learning'+(count?' <i>'+count+'</i>':''))+'</div>'
 }
 function planner(){
- const d=selected,ts=tasks(d),open=ts.filter(t=>!done(t,d))
- const load=open.filter(t=>t.kind==='timer').reduce((n,t)=>n+remaining(t,d),0)
+ const d=selected,ts=tasks(d),open=ts.filter(t=>!done(t,d)&&!skipped(t,d))
+ const load=open.filter(t=>t.kind==='timer'&&!skipped(t,d)).reduce((n,t)=>n+remaining(t,d),0)
  return '<div class="row title"><h1>Plan</h1>'+btn('calendar',pretty(d)+svg('down',16),'datelink')+'</div>'+strip()+
  '<div class="panel pad"><h2>'+mins(load)+' remaining</h2><p>'+open.length+' open routines · '+pretty(d)+'</p>'+
  (d>=today?btn('pack',svg('clock',18)+'Fit to available time','primary'):'')+'</div>'+
  '<div class="row space"><h2>Timeline</h2>'+btn('templates','Edit schedule','textBtn')+'</div>'+
- (ts.map(t=>btn(d<today?'review:'+d:'schedule:'+t.id,'<span>'+time(dayTime(t,d))+'</span>'+badge(t.icon)+'<span class="copy">'+esc(t.name)+'<small>'+(done(t,d)?'Done':t.kind==='timer'?mins(remaining(t,d)):t.kind==='check'?'Check-in':value(t,d)+' / '+t.goal)+(t.times?.[d]?' · Moved':'')+'</small></span>'+svg('right',15),'slot')).join('')||'<p>No routines on this date.</p>')+
+ (ts.map(t=>btn(d<today?'review:'+d:'schedule:'+t.id,'<span>'+time(dayTime(t,d))+'</span>'+badge(t.icon)+'<span class="copy">'+esc(t.name)+'<small>'+(done(t,d)?'Done':skipped(t,d)?'Skipped':t.kind==='timer'?mins(remaining(t,d)):t.kind==='check'?'Check-in':value(t,d)+' / '+t.goal)+(t.times?.[d]?' · Moved':'')+'</small></span>'+svg('right',15),'slot')).join('')||'<p>No routines on this date.</p>')+
  btn('examples','Browse routine ideas','soft wide')
 }
 function schedule(t){
@@ -47,7 +78,7 @@ function schedule(t){
 function sessionBudget(){
  show('Fit to available time',field('Minutes available','budget',30,'number')+
  '<p>Build a short queue for '+pretty(selected)+'. Choose the routines you want to include. Your reminders and goals stay in place.</p>'+
- tasks(selected).filter(t=>t.kind==='timer'&&!done(t,selected)).map(t=>toggle('queue'+t.id,esc(t.name),!t.optional)).join('')+
+ tasks(selected).filter(t=>t.kind==='timer'&&!done(t,selected)&&!skipped(t,selected)).map(t=>toggle('queue'+t.id,esc(t.name),!t.optional)).join('')+
  btn('previewQueue','Preview session','primary'))
 }
 let proposal=[]
@@ -71,14 +102,20 @@ function previewQueue(){
 }
 function queued(){
  const queue=state.queues?.[today]||[]
- const pending=queue.filter(x=>tasks().some(t=>t.id===x.id&&value(t)<x.limit))
- if(!queue.length)return ''
- const x=pending[0]
- return '<div class="queue">'+(x?btn('queueStart',svg('play',15)+'<span class="copy">'+esc(find(x.id).name)+'<small>'+mins(x.limit-value(find(x.id)))+' left · '+pending.length+' in queue</small></span>'):'Queue complete')+icon('queueClear','close','Clear queue')+'</div>'
+ const pending=pendingQueue()
+ if(!queue.length||state.cycle||state.session)return ''
+ return btn('viewQueue',svg('list',18)+(pending.length?pending.length+' left in your session':'Session complete')+svg('right',15),'banner')
+
 }
 function studio(a,id,t,b){
  const day=record(today)
  switch(a){
+ case 'tomorrow':go('plan');selected=shift(today,1);render();break
+ case 'skip':
+  if(!t||live(t)||locked().includes(t)||protectedTimer(t)||state.cycle?.id===id)return
+  day.skips??={};day.skips[id]=true;if(day.pause?.id===id)delete day.pause
+  commit('Skipped today · restore from Routines');break
+ case 'restore':delete day.skips[id];commit('Back on today’s list');break
  case 'schedule':schedule(t);break
  case 'move':{
   if(!$('slot').value)return tell('Pick a time.')
@@ -87,17 +124,23 @@ function studio(a,id,t,b){
   t.times[selected]=$('slot').value
   commit('Time updated for '+pretty(selected));break
  }
- case 'pin':day.pin=id;persist();go('today');break
+ case 'pin':day.pin=id;delete day.pause;persist();go('today');break
  case 'pack':sessionBudget();break
  case 'previewQueue':previewQueue();break
  case 'saveQueue':
+  if(selected===today){delete day.pin;delete day.pause;delete day.receipt}
   state.queues??={}
   state.queues[selected]=proposal.map(x=>({id:x.id,limit:Math.min(find(x.id).goal,value(find(x.id),selected)+x.minutes*60)}))
   commit('Session saved');if(selected===today)go('today');break
+ case 'viewQueue':show('Your session',(state.queues[today]||[]).map(q=>{
+  const item=find(q.id)
+  if(!item)return ''
+  return '<div class="line">'+esc(item.name)+'<em>'+(value(item)>=q.limit?'Done':mins(q.limit-value(item))+' left')+'</em></div>'
+ }).join('')+(pendingQueue().length?btn('queueStart','Start next timer','primary'):'')+btn('queueClear','Clear queue','manage'));break
  case 'queueClear':delete state.queues[today];commit();break
  case 'queueStart':{
-  const x=state.queues[today].find(q=>tasks().some(t=>t.id===q.id&&value(t)<q.limit))
-  if(x)run(find(x.id),x.limit)
+  const x=pendingQueue()[0]
+  if(x)run(find(x.id),intentLimit(find(x.id)))
   break
  }
  case 'pastLog':{

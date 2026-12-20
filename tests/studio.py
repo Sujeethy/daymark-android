@@ -6,6 +6,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',headless=True)
     p=browser.new_page(viewport={'width':393,'height':852},reduced_motion='reduce')
     p.set_default_timeout(3000)
+    p.set_default_navigation_timeout(30000)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.clock.install(time=datetime(2026,12,20,10,15))

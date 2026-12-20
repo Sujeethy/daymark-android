@@ -48,6 +48,7 @@ public class Reminders extends BroadcastReceiver {
                     any=true;
                     String id=task.optString("id");
 
+                    if(offset==0 && Plan.object(p.day,"skips").optBoolean(id))continue;
                     if(offset==0 && p.running(task)){
                         if(p.end(task)<=Plan.at(d.plusDays(1),"00:00"))n.offer(p.end(task),"finish",id,p.now);
                     }else if(task.optBoolean("remind") && (offset>0||!p.done(task))){
@@ -102,6 +103,7 @@ public class Reminders extends BroadcastReceiver {
             long review=Plan.at(p.date,p.data.optString("night","21:30"));
             for(JSONObject t:p.tasks){
                 String name=t.optString("name"),id=t.optString("id");
+                if(Plan.object(p.day,"skips").optBoolean(id))continue;
                 if(p.running(t)&&p.end(t)<=p.now&&p.end(t)>=when){
                     notify(c,name+" · timer finished","Review your progress or continue the session.","focus",id.hashCode());
                 }else if(!p.done(t)&&!p.running(t)&&t.optBoolean("remind")){

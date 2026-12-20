@@ -23,7 +23,7 @@ function persist(){
 const newDay=()=>({values:{},exits:{},started:{},note:''})
 function rollover(){
   let d=nowKey()
-  if(d!==today){selected=today=d;hide();filter='All';lastTimer=''}
+  if(d!==today){selected=today=d;hide();filter='All'}
   if(state.cycle&&state.cycle.date!==today){delete state.cycle;delete state.breakEnd}
   state.history[d]??=newDay()
   if(state.last<d){
@@ -56,7 +56,7 @@ function settle(pause=false){
   let t=find(s.id)
   if(t&&!pause&&s.date===today&&value(t,s.date)<sessionLimit(t))return false
   if(t)record(s.date).values[t.id]=value(t,s.date)
-  if(t&&s.date===today&&page==='focus')lastTimer=t.id
+  if(t&&s.date===today&&!pause)record(today).receipt=t.id
   if(t)recordSession(t,s)
   delete state.session
   if(t&&s.date===today){completeRound(t);if(!pause&&done(t))celebrate(t)}
@@ -101,15 +101,14 @@ function strip(){
 function daily(){
   const d=selected,s=stats(d),is=d===today
   const total=s.required.length
-  let rows=s.ts.filter(t=>filter==='All'||(filter==='Done')===done(t,d))
+  let rows=s.ts.filter(t=>filter==='All'||(filter==='Done'?done(t,d):!done(t,d)&&!skipped(t,d)))
   let title=is?'Today':d===shift(today,1)?'Tomorrow':d===shift(today,-1)?'Yesterday':pretty(d)
   return '<div class="row title"><h1>'+title+'</h1>'+btn('calendar',pretty(d)+svg('down',15),'datelink')+'</div>'+strip()+
     '<div class="layout"><div>'+spotlight(s,d)+
     (is?queued()+toolsToday():d<today&&s.ts.length?btn('pastLog',svg('journal',18)+'Correct past progress','soft wide'):'')+
     (is&&readyCards().length?btn('practice',svg('book',18)+readyCards().length+' cards to review'+svg('right',16),'banner'):'')+
-    (is&&state.session?btn('focus',svg('focus')+esc(find(state.session.id).name)+'<b id="mini">'+clock(sessionLimit(find(state.session.id))-value(find(state.session.id)))+'</b>'+svg('right',16),'banner'):'')+
     (is&&locked().length?btn('shield',svg('lock',17)+(enabled()?'Shield active':'Shield needs access')+' · '+locked().length+' unfinished'+svg('right',16),'banner'):'')+
-    (is&&Date.now()>=+new Date(today+'T'+state.night)&&!record(today).reflection?btn('review:'+d,svg('moon',18)+'Review today · '+(total-s.count)+' left'+svg('right',16),'banner'):'')+
+    (is&&nightNow()&&nextTask()&&!state.session&&!state.cycle&&!record(today).reflection?btn('review:'+d,svg('moon',18)+'Review today · '+(total-s.count)+' left'+svg('right',16),'banner'):'')+
     (is&&record(shift(today,-1)).note?'<div class="recap"><b>Your plan for today</b><br>'+esc(record(shift(today,-1)).note)+'</div>':'')+
     '<div class="desktopTools">'+quick(s,d)+'</div></div><section><div class="row sectiontitle"><h2>Routines</h2><div class="segments">'+['All','Remaining','Done'].map(k=>btn('filterBy:'+k,k==='Remaining'?'Open':k,k===filter?'picked':'')).join('')+'</div></div>'+
     (rows.length?'<div class="panel tasks">'+rows.map(t=>routine(t,d)).join('')+'</div>':'<div class="panel pad center"><p>'+(s.ts.length?(filter==='Done'?'No completions yet.':'All caught up.'):(d<state.since?'Tracking started '+pretty(state.since)+'.':'Nothing scheduled.'))+'</p>'+btn(s.ts.length?'filter':d===today?'add':'today',s.ts.length?'Change filter':d===today?'Create a routine':'Back to today','soft')+'</div>')+
@@ -124,28 +123,33 @@ function quick(s,d){
 function routine(t,d){
   const v=value(t,d),is=d===today,ok=done(t,d)&&!(is&&live(t))
   let sub=time(dayTime(t,d))
-  if(t.kind==='timer')sub+=' · '+(v?mins(v)+' / ':'')+mins(t.goal)+(v?' · '+level(t,d):t.optional?' · Optional':'')
+  if(t.kind==='timer'&&record(d).pause?.id===t.id&&value(t,d)<record(d).pause.limit)sub+=' · Paused · '+mins(v)+' saved'
+  else if(t.kind==='timer')sub+=' · '+(v?mins(v)+' / ':'')+mins(t.goal)+(v?' · '+level(t,d):t.optional?' · Optional':'')
   if(t.kind!=='timer'&&t.optional)sub+=' · Optional'
   if(t.kind==='count')sub+=' · '+v+' / '+t.goal+' '+esc(t.unit)
   const action=ok?'check':t.kind==='timer'?live(t)?'pause':'play':t.kind==='count'?'plus':''
   let control=!is?'<span class="muted">'+(ok?svg('check'):d<today?svg('close',18):'')+'</span>':
     btn('do:'+t.id,action?svg(action,action==='play'?15:19):'','action '+(ok?'complete':action?'tinted':''),(ok?'Review ':action==='play'?'Start ':action==='plus'?'Log ':'Check ')+t.name)
   if(is){
-    if(ok)control=btn('details:'+t.id,svg('check',16)+'Done','loggedBtn')+(record(today).before?.[t.id]!=null?btn('revert:'+t.id,'Undo','undoQuick'):'')
+    if(state.cycle?.single&&state.cycle.id===t.id)control=btn('focus',done(t)?'Done · Break':'On break','loggedBtn')
+    else if(skipped(t)){sub+=' · Skipped';control=btn('restore:'+t.id,'Restore','doDone')}
+    else if(ok)control=btn('details:'+t.id,svg('check',16)+'Done','loggedBtn')+(record(today).before?.[t.id]!=null?btn('revert:'+t.id,'Undo','undoQuick'):'')
     else if(t.kind==='check')control=btn('do:'+t.id,'Mark done','doDone')
     else if(t.kind==='count'||!protectedTimer(t)||live(t))control+=btn('finish:'+t.id,live(t)?'Finish':'Mark done','doDone')
   }
   return '<div class="routine '+(ok?'done':'')+'">'+btn((is?'details:':'review:')+(is?t.id:d),badge(t.icon)+'<span class="copy"><b>'+esc(t.name)+((withShield?blockMode(t)!=='off':t.follow??t.strict)?svg(withShield?'shield':'bell',15):'')+'</b><small>'+sub+'</small>'+(v&&!ok?'<i class="track"><i style="width:'+Math.min(100,100*v/t.goal)+'%"></i></i>':'')+'</span>','taskname')+control+'</div>'
 }
-function run(t,limit=nextLimit(t)){
+function run(t,limit=intentLimit(t)){
   if(state.cycle){
-    if(state.cycle.id!==t.id||state.cycle.step!=='read')return tell('End Read & enjoy in Focus first.')
+    if(state.cycle.id!==t.id||state.cycle.step!=='read')return tell(state.cycle.single?'End your break in Focus first.':'End Read & enjoy in Focus first.')
     limit=state.cycle.limit
   }
-  if(live(t)){settle(true);commit('Progress saved');if(done(t))details(t);return}
+  if(live(t)){const limit=sessionLimit(t);settle(true);if(value(t)<limit)record(today).pause={id:t.id,limit};commit('Paused · progress saved');if(done(t))details(t);return}
   if(state.session)return tell('Pause '+find(state.session.id).name+' first.')
   if(!tasks().includes(t)||t.kind!=='timer'||limit<=value(t))return
-  lastTimer=''
+  delete record(today).receipt
+  delete record(today).pause
+  if(record(today).skips)delete record(today).skips[t.id]
   state.session={id:t.id,date:today,start:Date.now(),base:value(t),limit}
   record(today).started[t.id]=true
   persist();go('focus')
@@ -154,26 +158,26 @@ function act(t){
   if(!t||!tasks().includes(t))return
   if(done(t)&&!live(t))return details(t)
   if(t.kind==='timer')return run(t)
+  if(record(today).skips)delete record(today).skips[t.id]
   const day=record(today)
   if(t.kind==='check'||value(t)+t.step>=t.goal)return mark(t,t.goal)
   day.started[t.id]=true;day.values[t.id]=Math.min(t.goal,value(t)+t.step)
   commit(done(t)?t.name+' complete':'Logged '+value(t)+' '+t.unit)
 }
-let lastTimer=''
 function focusPage(){
-  if(state.cycle&&(!state.session||state.cycle.step!=='read'))return '<h1>Read & enjoy</h1>'+cyclePanel()
-  let t=find(state.session?.id)||tasks().find(x=>x.id===lastTimer&&!done(x))||tasks().find(x=>x.kind==='timer'&&locked().includes(x))||tasks().find(x=>x.kind==='timer'&&!done(x))
-  const limit=t&&(live(t)?sessionLimit(t):nextLimit(t))
-  let other=tasks().filter(x=>x.kind==='timer'&&x!==t&&!done(x))
-  const last=find(lastTimer)
-  const summary=last&&!state.session&&done(last)&&last!==t?btn('details:'+last.id,svg('check',18)+'<span class="copy">'+esc(last.name)+' · '+level(last)+'<small>'+mins(value(last))+' logged · '+nextLabel(last)+'</small></span>'+svg('right',16),'banner finished'):''
-  return '<h1>Focus</h1>'+(state.session?cyclePanel():'')+summary+(t?'<section class="panel pad center immersion"><canvas id="landscape" width="1000" height="600" aria-hidden="true"></canvas><div class="row mid">'+badge(t.icon)+'<h2>'+esc(t.name)+'</h2></div>'+
+  if(state.cycle&&(!state.session||state.cycle.step!=='read'))return '<h1>'+(state.cycle.single?'Break':'Read & enjoy')+'</h1>'+cyclePanel()
+  const receipt=find(record(today).receipt)
+  if(receipt&&!state.session)return sessionReceipt(receipt)
+  let t=find(state.session?.id)||tasks().find(x=>x.kind==='timer'&&locked().includes(x))||nextTask(true)
+  const limit=t&&(live(t)?sessionLimit(t):intentLimit(t))
+  let other=tasks().filter(x=>x.kind==='timer'&&x!==t&&!done(x)&&!skipped(x))
+  return '<h1>Focus</h1>'+(state.session?cyclePanel():'')+(t?'<section class="panel pad center immersion"><canvas id="landscape" width="1000" height="600" aria-hidden="true"></canvas><div class="row mid">'+badge(t.icon)+'<h2>'+esc(t.name)+'</h2></div>'+
     '<div id="ring" style="--progress:'+360*value(t)/limit+'deg"><div><strong id="remaining">'+clock(limit-value(t))+'</strong><span>'+mins(limit)+' session target</span></div></div>'+levels(t)+
     btn((live(t)?'do:':'continue:')+t.id,svg(live(t)?'pause':'play',18)+(live(t)?'Pause timer':nextLabel(t)),'primary')+
     (live(t)?btn('finish:'+t.id,'Finish & save','soft wide'):!protectedTimer(t)?btn('finish:'+t.id,'Already done? Log it','soft wide'):'')+
-    sessionPanel(t)+topicLinks(t)+
+    (live(t)&&!state.cycle?btn('takeBreak:'+t.id,svg('clock',16)+'Timed break','soft wide'):'')+sessionPanel(t)+topicLinks(t)+
     (!withShield?btn('shield',svg('phone',18)+'Manage distractions','manage'):blockMode(t)!=='off'?btn('shield',svg('shield',18)+(enabled()?(value(t)>=blockGoal(t)?'Routine unlocked':'Shield until '+mins(blockGoal(t))):'Set up blocking in Shield'),'manage'):'<p>No blocking for this routine</p>')+
-    '<p>Elapsed time counts even with your screen off. Sessions end at midnight.</p></section>':'<div class="panel pad center"><h2>No timers left today</h2><p>Create a timed routine to begin.</p>'+btn('timer','New timer','primary')+'</div>')+
+    '<p>Elapsed time counts even with your screen off. Sessions end at midnight.</p></section>':'<div class="panel pad center"><h2>'+(other.length?'Choose a timer':'No timers left today')+'</h2><p>'+(other.length?'Start a session below or plan for tomorrow.':'Create a timed routine to begin.')+'</p>'+btn('timer','New timer','primary')+'</div>')+
     (!state.session?cyclePanel():'')+
     (other.length?'<h2 class="space">Other timers</h2><div class="panel tasks">'+other.map(x=>routine(x,today)).join('')+'</div>':'')+
     (t?btn('timer',svg('plus',18)+'New timer','manage'):'')
@@ -185,9 +189,10 @@ function details(t){
     (t.kind==='timer'&&(!protectedTimer(t)||live(t))?btn('finish:'+t.id,live(t)?'Finish & save':'Log completed time','soft wide'):'')+
     levels(t)+(t.kind==='timer'?btn('continue:'+t.id,live(t)?'Pause':nextLabel(t),'primary')+
     (!live(t)&&t.minimum&&t.minimum<t.goal&&value(t)<t.minimum?btn('short:'+t.id,'Aim for minimum · '+mins(t.minimum),'soft wide'):''):
-    !ok?btn('do:'+t.id,t.kind==='count'?'Log '+t.step+' '+esc(t.unit):'Mark complete','primary'):'')+topicLinks(t)+
+    !ok?btn('do:'+t.id,t.kind==='count'?'Log '+amount(t,t.step):'Mark complete','primary'):'')+topicLinks(t)+
     (canLog(t)?btn('offline:'+t.id,'Log time away from phone','soft wide'):'')+
-    (value(t)&&!live(t)?btn('undo:'+t.id,t.kind==='timer'?'Reset timer':t.kind==='count'?'Subtract '+t.step+' '+esc(t.unit):'Undo check-in','soft wide'):'')+
+    (value(t)&&!live(t)?btn('undo:'+t.id,t.kind==='timer'?'Reset timer':t.kind==='count'?'Subtract '+amount(t,t.step):'Undo check-in','soft wide'):'')+
+    (!ok&&!live(t)&&!skipped(t)&&!protectedTimer(t)&&!locked().includes(t)?btn('skip:'+t.id,'Skip today','manage'):'')+
     (locked().includes(t)?btn('shield','Manage active block','manage'):live(t)?'':btn('edit:'+t.id,'Edit routine','manage'))+
     (day.exits[t.id]?'<p>Emergency exit logged today.</p>':''))
 }
@@ -253,7 +258,7 @@ function settings(){
     '<h3>Android access</h3>'+permission('notifications','Notifications','Routine and review alerts')+permission('exact','Alarms & reminders','Without access, alerts may arrive late.')+permission('usage','Usage access','Screen time and unlocks')+(withShield?permission('service','Accessibility','Daymark Shield'):'')+
     (access.notifications?btn('grant:test','Send a test notification','manage'):'')+
     settingsPlan()+'<h3>Personalize</h3>'+btn('templates','Manage routines'+svg('right',18),'line')+btn('examples','Browse examples'+svg('right',18),'line')+
-    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.0 · Saved on this device only. Uninstalling clears your history.</p>','settings')
+    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.1 · Saved on this device only. Uninstalling clears your history.</p>','settings')
 }
 function appList(){
   if(!phone)return tell('App selection is available in the Android app.')
@@ -289,10 +294,12 @@ function calendar(){
 function handle(action,b){
   const [a,id]=action.split(':'),t=find(id)
   if(['rewardEdit','saveReward','claim'].includes(a))return rewardAction(a,b)
-  if(['logbook','capture','saveScratch','interrupted'].includes(a))return captureAction(a,b)
+  if(['logbook','capture','saveScratch','interrupted','takeBreak','startRest','restDone','receiptDone'].includes(a))return captureAction(a,b,t,id)
+  if(a==='today'&&page==='focus'&&!state.session&&record(today).receipt){delete record(today).receipt;persist()}
   if(['today','focus','insights','shield','plan','library'].includes(a)){screenDate=null;return go(a)}
+  if(state.cycle?.single&&['do','continue','short','finish','offline','undo','reflectTime','save','remove','confirm','clear','acceptPlan','switchPlan','edit','queueStart'].includes(a)&&t?.kind==='timer')return go('focus')
   if(state.cycle&&a==='finish'&&state.cycle.id===id)return show('Finish reading?', '<p>End Read & enjoy and save the time already read?</p>'+btn('endCycle','Save & exit','primary')+btn('close','Stay in mode','manage'))
-  if(state.cycle&&['move','queueStart','remove','confirm','clear','acceptPlan','switchPlan','reflectTime','edit','save'].includes(a))return tell('End Read & enjoy in Focus first.')
+  if(state.cycle&&['move','queueStart','remove','confirm','clear','acceptPlan','switchPlan','reflectTime','edit','save'].includes(a))return tell(state.cycle.single?'End your break in Focus first.':'End Read & enjoy in Focus first.')
   switch(a){
     case 'calendar':calendar();break
     case 'jump':case 'date':
@@ -305,6 +312,8 @@ function handle(action,b){
     case 'do':act(t);break
     case 'undo':
       if(t.kind==='timer'&&!b.dataset.confirm){b.dataset.confirm='yes';b.textContent='Confirm reset';return}
+      if(record(today).pause?.id===id)delete record(today).pause
+      if(record(today).receipt===id)delete record(today).receipt
       record(today).values[id]=t.kind==='count'?Math.max(0,value(t)-t.step):0;commit('Progress updated');break
     case 'templates':templates();break
     case 'examples':examples();break
@@ -373,7 +382,7 @@ setInterval(()=>{
   if(today!==nowKey()){refresh();return}
   let min=Math.floor(Date.now()/60000)
   if(settle()){persist();render()}
-  if(state.breakEnd&&state.breakEnd<=Date.now()){delete state.breakEnd;persist();render();tell('Break finished · ready to read?')}
+  if(state.breakEnd&&state.breakEnd<=Date.now()){delete state.breakEnd;persist();render();tell('Break finished')}
   if($('restClock')&&state.breakEnd)$('restClock').textContent=clock(Math.ceil((state.breakEnd-Date.now())/1000))
   if(state.session){
     const t=find(state.session.id),v=value(t)

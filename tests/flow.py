@@ -7,6 +7,7 @@ with sync_playwright() as pw:
     p=browser.new_page(viewport={'width':393,'height':852})
     p.emulate_media(reduced_motion='reduce')
     p.set_default_timeout(2500)
+    p.set_default_navigation_timeout(30000)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.clock.install(time=datetime(2026,12,17,10,0))

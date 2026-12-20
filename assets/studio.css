@@ -93,3 +93,13 @@ nav{background:#18181b}
 .rewardGoal .track{margin:13px 0;height:8px}
 .rewardGoal small{color:#e7d0bd}
 .rewardGoal .textBtn{flex-shrink:0}
+
+.leadActions{flex-wrap:wrap;gap:6px}
+.leadActions .sunrise,.leadActions .ghost{padding:0 12px;font-size:13px}
+.over #mini,.over #restClock{display:inline;color:white;font-size:16px;letter-spacing:0;width:auto;height:auto;background:none;animation:none;box-shadow:none;border:0;padding:0;font-variant-numeric:tabular-nums}
+@media(max-width:365px){.leadActions .sunrise,.leadActions .ghost{padding:0 8px;font-size:12px}}
+
+.resumeNote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:-7px 0 14px;font-size:13px;color:#ffebd7}
+.successMark{display:grid;place-items:center;width:80px;height:80px;border-radius:50%;background:#183a32;color:#acffda;margin:24px auto 18px;box-shadow:0 0 0 9px #92ffd32b}
+.saved{color:#ece4da}
+.immersion .big{margin-top:16px}

@@ -27,9 +27,29 @@ function sessionHistory(){
   $('sessionFind').oninput=draw;draw()
  }
 }
-function captureAction(a,b){
+function captureAction(a,b,t,id){
  const s=state.session
  switch(a){
+ case 'receiptDone':delete record(today).receipt;persist();go('today');break
+ case 'takeBreak':show('Take a break','<p>Your timer pauses when the break starts. Resume whenever you’re ready.</p>'+[5,10,15].map(n=>btn('startRest:'+id+','+n,n+' minutes','soft wide')).join(''));break
+ case 'startRest':{
+  const [key,duration]=id.split(','),target=find(key)
+  if(!target||state.cycle||s&&s.id!==key)return
+  const limit=s?sessionLimit(target):0
+  if(s){settle(true);if(value(target)<limit)record(today).pause={id:key,limit}}
+  delete record(today).receipt
+  state.cycle={id:key,single:true,date:today,step:'enjoy',limit}
+  state.breakEnd=Date.now()+Number(duration)*60000
+  persist();go('focus');break
+ }
+ case 'restDone':{
+  const c=state.cycle
+  if(!c?.single)return
+  delete state.cycle;delete state.breakEnd
+  if(id==='resume'&&c.limit>value(find(c.id)))run(find(c.id),c.limit)
+  else {persist();go('today')}
+  break
+ }
  case 'logbook':sessionHistory();break
  case 'capture':
   show('Quick note',notesBox('scratch','Remember this for later',s.notes||'','Idea, question or next step')+btn('saveScratch:'+s.start,'Save note','primary'))
@@ -45,4 +65,14 @@ function captureAction(a,b){
   if(!s)return
   s.interruptions=(s.interruptions||0)+1;commit('Distraction noted · back to focus');break
  }
+}
+
+function sessionReceipt(t){
+ const log=record(today).sessions?.filter(x=>x.id===t.id).at(-1)
+ const next=pendingQueue()[0]
+ return '<h1>Session saved</h1><section class="panel pad center immersion"><canvas id="landscape" width="1000" height="600" aria-hidden="true"></canvas><div class="successMark">'+svg('check',42)+'</div><h2 class="mid">'+esc(t.name)+'</h2><div class="big">'+mins(log?.seconds||value(t))+'</div><p class="saved">'+mins(value(t))+' logged today · '+level(t)+'</p>'+
+ (log?.notes?'<div class="previous">'+esc(log.notes)+'</div>':'')+
+ btn('receiptDone','Done','primary')+btn('startRest:'+t.id+',5',svg('clock',18)+'Take a 5 min break','soft wide')+
+ (next?btn('queueStart','Next · '+esc(find(next.id).name),'soft wide'):'')+
+ btn('details:'+t.id,'View progress or continue','manage')+'</section>'
 }

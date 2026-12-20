@@ -2,7 +2,7 @@
 
 Plan a week, time a study session, keep a revision list and review where your time went. Set a smaller minimum for busy days without losing your regular target. The app uses a dark theme even when Android uses a light theme. Your history stays on your device.
 
-[Download Daymark Tracker 2.0](https://github.com/Sujeethy/daymark-android/releases/download/v2.0/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v2.0) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
+[Download Daymark Tracker 2.1](https://github.com/Sujeethy/daymark-android/releases/download/v2.1/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v2.1) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
 
 <p>
   <img src="docs/today.png" width="30%" alt="Daily routine list with sample progress">
@@ -24,6 +24,18 @@ The question mark in the header opens a quick tour. The sunrise illustration cha
   <img src="docs/planner.png" width="30%" alt="Plan for a single day">
   <img src="docs/library.png" width="30%" alt="Library">
   <img src="docs/recall.png" width="30%" alt="Recall exercise">
+</p>
+
+## Coming back to a session
+
+Pause a timer to keep your progress, remaining time and last note on Today. Timed breaks pause the work clock. After the break, tap Resume timer to continue. When a timer finishes, the saved session stays visible until you move on. A completed session can end with a five-minute break.
+
+Use Skip for an unprotected routine to silence its remaining reminders for today. Restore it from the All list. Skipped work earns no credit. Late in the evening, after the last scheduled time and your review time, Today offers a review and a shortcut to tomorrow. A paused or explicitly selected task stays available.
+
+<p>
+  <img src="docs/paused.png" width="30%" alt="Returning to paused work">
+  <img src="docs/receipt.png" width="30%" alt="Session saved">
+  <img src="docs/late.png" width="30%" alt="Evening closeout">
 </p>
 
 ## Finish without running a timer
@@ -57,9 +69,9 @@ Choose a timer to receive reading credit, then choose reading minutes, break min
 | Android Accessibility service | Absent | Included |
 | Automatic app and supported website blocking | No | Yes, with consent and setup |
 
-**Scan for Tracker 2.0** on Android 9 or newer with a current Android System WebView.
+**Scan for Tracker 2.1** on Android 9 or newer with a current Android System WebView.
 
-<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 2.0">
+<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 2.1">
 
 Open the downloaded APK and review the installation prompt. Keep Play Protect enabled. Google documents [installation restrictions on apps declaring Accessibility](https://developers.google.com/android/play-protect/warning-dev-guidance). If Android blocks Shield, Tracker omits that service entirely. No build is guaranteed to install on every phone. Both editions share an application ID and signing identity, so installing one replaces the other. Installing Tracker removes Shield enforcement.
 
@@ -131,6 +143,8 @@ python tests/flow.py Tracker
 python tests/flow.py Shield
 python tests/studio.py Tracker
 python tests/studio.py Shield
+python tests/returning.py Tracker
+python tests/returning.py Shield
 ```
 
 The tests extract the packaged interface from each APK. They check the dark theme under a light system preference, small and wide layouts, persistence, timers, counters, editing, plan import and rollback, offline minutes, day rollover and edition-specific controls. Tracker tests also inspect its manifest and DEX for the excluded Accessibility service. Browser tests do not establish real-device permission behavior, delivery of overnight alerts, website detection or Play Protect acceptance.
