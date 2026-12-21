@@ -105,7 +105,7 @@ function daily(){
   let title=is?'Today':d===shift(today,1)?'Tomorrow':d===shift(today,-1)?'Yesterday':pretty(d)
   return '<div class="row title"><h1>'+title+'</h1>'+btn('calendar',pretty(d)+svg('down',15),'datelink')+'</div>'+strip()+
     '<div class="layout"><div>'+spotlight(s,d)+
-    (is?queued()+toolsToday():d<today&&s.ts.length?btn('pastLog',svg('journal',18)+'Correct past progress','soft wide'):'')+
+    (is?queued()+adviserLink(d)+toolsToday():d<today&&s.ts.length?btn('pastLog',svg('journal',18)+'Correct past progress','soft wide'):'')+
     (is&&readyCards().length?btn('practice',svg('book',18)+readyCards().length+' cards to review'+svg('right',16),'banner'):'')+
     (is&&locked().length?btn('shield',svg('lock',17)+(enabled()?'Shield active':'Shield needs access')+' · '+locked().length+' unfinished'+svg('right',16),'banner'):'')+
     (is&&nightNow()&&nextTask()&&!state.session&&!state.cycle&&!record(today).reflection?btn('review:'+d,svg('moon',18)+'Review today · '+(total-s.count)+' left'+svg('right',16),'banner'):'')+
@@ -131,7 +131,8 @@ function routine(t,d){
   let control=!is?'<span class="muted">'+(ok?svg('check'):d<today?svg('close',18):'')+'</span>':
     btn('do:'+t.id,action?svg(action,action==='play'?15:19):'','action '+(ok?'complete':action?'tinted':''),(ok?'Review ':action==='play'?'Start ':action==='plus'?'Log ':'Check ')+t.name)
   if(is){
-    if(state.cycle?.single&&state.cycle.id===t.id)control=btn('focus',done(t)?'Done · Break':'On break','loggedBtn')
+    if(t.deferred?.[d]&&!ok&&!live(t)){sub+=' · Deferred';control=btn('restore:'+t.id,'Restore','doDone')}
+    else if(state.cycle?.single&&state.cycle.id===t.id)control=btn('focus',done(t)?'Done · Break':'On break','loggedBtn')
     else if(skipped(t)){sub+=' · Skipped';control=btn('restore:'+t.id,'Restore','doDone')}
     else if(ok)control=btn('details:'+t.id,svg('check',16)+'Done','loggedBtn')+(record(today).before?.[t.id]!=null?btn('revert:'+t.id,'Undo','undoQuick'):'')
     else if(t.kind==='check')control=btn('do:'+t.id,'Mark done','doDone')
@@ -147,10 +148,12 @@ function run(t,limit=intentLimit(t)){
   if(live(t)){const limit=sessionLimit(t);settle(true);if(value(t)<limit)record(today).pause={id:t.id,limit};commit('Paused · progress saved');if(done(t))details(t);return}
   if(state.session)return tell('Pause '+find(state.session.id).name+' first.')
   if(!tasks().includes(t)||t.kind!=='timer'||limit<=value(t))return
+  limit=guideStart(t,limit)
+  if(!limit)return
   delete record(today).receipt
   delete record(today).pause
   if(record(today).skips)delete record(today).skips[t.id]
-  state.session={id:t.id,date:today,start:Date.now(),base:value(t),limit}
+  state.session={id:t.id,date:today,start:Date.now(),base:value(t),limit,notes:state.guided?.[today]?noteFor(t,today)||'':''}
   record(today).started[t.id]=true
   persist();go('focus')
 }
@@ -173,6 +176,7 @@ function focusPage(){
   let other=tasks().filter(x=>x.kind==='timer'&&x!==t&&!done(x)&&!skipped(x))
   return '<h1>Focus</h1>'+(state.session?cyclePanel():'')+(t?'<section class="panel pad center immersion"><canvas id="landscape" width="1000" height="600" aria-hidden="true"></canvas><div class="row mid">'+badge(t.icon)+'<h2>'+esc(t.name)+'</h2></div>'+
     '<div id="ring" style="--progress:'+360*value(t)/limit+'deg"><div><strong id="remaining">'+clock(limit-value(t))+'</strong><span>'+mins(limit)+' session target</span></div></div>'+levels(t)+
+    blockHint(t)+(guidedNote(t)?'<p class="resumeCue">'+esc(guidedNote(t))+'</p>':'')+
     btn((live(t)?'do:':'continue:')+t.id,svg(live(t)?'pause':'play',18)+(live(t)?'Pause timer':nextLabel(t)),'primary')+
     (live(t)?btn('finish:'+t.id,'Finish & save','soft wide'):!protectedTimer(t)?btn('finish:'+t.id,'Already done? Log it','soft wide'):'')+
     (live(t)&&!state.cycle?btn('takeBreak:'+t.id,svg('clock',16)+'Timed break','soft wide'):'')+sessionPanel(t)+topicLinks(t)+
@@ -258,7 +262,7 @@ function settings(){
     '<h3>Android access</h3>'+permission('notifications','Notifications','Routine and review alerts')+permission('exact','Alarms & reminders','Without access, alerts may arrive late.')+permission('usage','Usage access','Screen time and unlocks')+(withShield?permission('service','Accessibility','Daymark Shield'):'')+
     (access.notifications?btn('grant:test','Send a test notification','manage'):'')+
     settingsPlan()+'<h3>Personalize</h3>'+btn('templates','Manage routines'+svg('right',18),'line')+btn('examples','Browse examples'+svg('right',18),'line')+
-    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.1 · Saved on this device only. Uninstalling clears your history.</p>','settings')
+    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.2 · Saved on this device only. Uninstalling clears your history.</p>','settings')
 }
 function appList(){
   if(!phone)return tell('App selection is available in the Android app.')
@@ -282,7 +286,7 @@ function breakdown(u){
 }
 function insights(){
   const days=Array.from({length:7},(_,i)=>shift(today,i-6)),summary=days.map(stats)
-  return '<h1>Insights</h1>'+patterns()+weeklyGoal()+weekly(days,summary)+
+  return '<h1>Insights</h1>'+weekResults()+experimentPanel()+(state.trials?.length?btn('trialHistory','Past experiments','manage'):'')+impactLink()+patterns()+weeklyGoal()+weekly(days,summary)+
     btn('review:'+today,svg('moon')+'Evening review'+svg('right',16),'banner')+
     '<h2 class="space">Screen time today</h2>'+breakdown(usage(today))
 }
@@ -293,6 +297,13 @@ function calendar(){
 }
 function handle(action,b){
   const [a,id]=action.split(':'),t=find(id)
+  if(['weekAdjust','refreshWeek','repair','weekOptions','weekDay','weekPreview','weekApply','repeatWeek','weekUndo'].includes(a))return weekAction(a,id,b)
+  if(['impact','diary','saveDiary','dropDiary'].includes(a))return diaryAction(a,id)
+  if(a==='recover')return recover(id)
+  if(['askCalendar','syncTimes','dropTimes'].includes(a))return calendarAction(a)
+  if(a==='replanNow'){selected=today;return openAdvisor()}
+  if(a==='releaseWindow'){clearGuided(today);return commit('Original times restored')}
+  if(['trialHistory','advise','budgetChoice','busy','addBusy','removeBusy','acceptAdvice','clearGuided','trialPreview','runTrial','endTrial','keepTrial'].includes(a))return advisorAction(a,id)
   if(['rewardEdit','saveReward','claim'].includes(a))return rewardAction(a,b)
   if(['logbook','capture','saveScratch','interrupted','takeBreak','startRest','restDone','receiptDone'].includes(a))return captureAction(a,b,t,id)
   if(a==='today'&&page==='focus'&&!state.session&&record(today).receipt){delete record(today).receipt;persist()}

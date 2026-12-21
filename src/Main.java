@@ -7,6 +7,8 @@ import android.content.pm.*;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
+import android.provider.CalendarContract.Instances;
+import android.database.Cursor;
 import android.telecom.TelecomManager;
 import android.view.*;
 import android.webkit.*;
@@ -66,6 +68,10 @@ public class Main extends Activity {
     @Override protected void onStop(){Countdown.visible=false;super.onStop();}
     @Override public void onRequestPermissionsResult(int code,String[] perms,int[] results){
         super.onRequestPermissionsResult(code,perms,results);
+        if(code==74){
+            if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)readBusy();
+            else web.evaluateJavascript("window.busyResult?.(null)",null);
+        }
         web.evaluateJavascript("window.refresh?.()",null);
     }
     @Override public void onBackPressed(){
@@ -115,6 +121,32 @@ public class Main extends Activity {
             }
         },"PlanImport").start();
     }
+    // Only user-triggered, one-time snapshots. No event text or account identifiers are requested.
+    private void readBusy(){
+        new Thread(()->{
+            String payload="null";
+            try{
+                LocalDate first=LocalDate.now();
+                Uri.Builder uri=Instances.CONTENT_URI.buildUpon();
+                ContentUris.appendId(uri,Plan.at(first,"00:00"));
+                ContentUris.appendId(uri,Plan.at(first.plusDays(8),"00:00"));
+                JSONArray result=new JSONArray();
+                String filter=Instances.ALL_DAY+"=0 AND "+Instances.VISIBLE+"=1";
+                String[] cols={Instances.BEGIN,Instances.END,Instances.AVAILABILITY,Instances.STATUS,Instances.SELF_ATTENDEE_STATUS};
+                try(Cursor rows=getContentResolver().query(uri.build(),cols,filter,null,Instances.BEGIN+" ASC")){
+                    if(rows==null)throw new IOException();
+                    while(rows.moveToNext()){
+                        if(rows.getInt(2)==Instances.AVAILABILITY_FREE||rows.getInt(3)==Instances.STATUS_CANCELED||rows.getInt(4)==android.provider.CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED)continue;
+                        if(result.length()>=2000)throw new IOException();
+                        result.put(new JSONArray().put(rows.getLong(0)).put(rows.getLong(1)));
+                    }
+                }
+                payload=result.toString();
+            }catch(Exception ignored){}
+            final String response=payload;
+            runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript("window.busyResult?.("+response+")",null);});
+        },"CalendarTimes").start();
+    }
     final class Bridge {
         @JavascriptInterface public String personalPlan(){
             try{return readPlan(getAssets().open("personal.json"));}
@@ -151,6 +183,11 @@ public class Main extends Activity {
                 try{
                     Intent i=new Intent();
                     switch(option){
+                        case "calendar":
+                            if(checkSelfPermission("android.permission.READ_CALENDAR")!=PackageManager.PERMISSION_GRANTED)
+                                requestPermissions(new String[]{"android.permission.READ_CALENDAR"},74);
+                            else readBusy();
+                            return;
                         case "import":
                             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),41);return;

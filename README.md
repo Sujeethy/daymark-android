@@ -2,13 +2,23 @@
 
 Plan a week, time a study session, keep a revision list and review where your time went. Set a smaller minimum for busy days without losing your regular target. The app uses a dark theme even when Android uses a light theme. Your history stays on your device.
 
-[Download Daymark Tracker 2.1](https://github.com/Sujeethy/daymark-android/releases/download/v2.1/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v2.1) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
+[Download Daymark Tracker 2.2](https://github.com/Sujeethy/daymark-android/releases/download/v2.2/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v2.2) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
 
 <p>
   <img src="docs/today.png" width="30%" alt="Daily routine list with sample progress">
   <img src="docs/timer.png" width="30%" alt="Study timer">
   <img src="docs/review.png" width="30%" alt="Evening review with sample progress">
 </p>
+
+## Plan a week and adjust it
+
+On Plan, choose **Plan seven days**. Pick a daily window, weekdays, buffer, priorities and deadlines. Review fixed commitments and deferred timers before applying. Existing blocks are preserved. Repeat the saved preferences for new dates. Undo removes future blocks from the latest batch.
+
+**Busy times** accepts manual entries or an optional read-only snapshot of the next eight days from visible Android calendars. The system dialog asks for calendar read access. The app stores busy ranges locally. It requests no event titles or descriptions, ignores all-day, free, canceled and declined events, and never edits calendars. Refresh after changes. Forget calendar times clears saved ranges. Revoke access in Android settings. A preview warns about days outside the snapshot.
+
+Tap the suggested window on Today to adjust a shorter plan. The planner considers deadlines, priorities, existing work and pauses. On an accepted guided timer, the time window can cut the session short. Remaining work may be moved to an open slot. Confirm the times and use Refresh after changing your calendar.
+
+Insights shows high-priority outcomes and proposes one experiment at a time based on the last 14 days. Trial results omit excluded dates and compare recorded completions. They cannot establish causality. Enter comparable weekly planning totals to measure reported time savings across four complete weeks. Unreported weeks are left blank.
 
 ## Finding your way around
 
@@ -69,9 +79,9 @@ Choose a timer to receive reading credit, then choose reading minutes, break min
 | Android Accessibility service | Absent | Included |
 | Automatic app and supported website blocking | No | Yes, with consent and setup |
 
-**Scan for Tracker 2.1** on Android 9 or newer with a current Android System WebView.
+**Scan for Tracker 2.2** on Android 9 or newer with a current Android System WebView.
 
-<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 2.1">
+<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 2.2">
 
 Open the downloaded APK and review the installation prompt. Keep Play Protect enabled. Google documents [installation restrictions on apps declaring Accessibility](https://developers.google.com/android/play-protect/warning-dev-guidance). If Android blocks Shield, Tracker omits that service entirely. No build is guaranteed to install on every phone. Both editions share an application ID and signing identity, so installing one replaces the other. Installing Tracker removes Shield enforcement.
 
@@ -145,6 +155,10 @@ python tests/studio.py Tracker
 python tests/studio.py Shield
 python tests/returning.py Tracker
 python tests/returning.py Shield
+python tests/advisor.py Tracker
+python tests/advisor.py Shield
+python tests/month.py Tracker
+python tests/month.py Shield
 ```
 
 The tests extract the packaged interface from each APK. They check the dark theme under a light system preference, small and wide layouts, persistence, timers, counters, editing, plan import and rollback, offline minutes, day rollover and edition-specific controls. Tracker tests also inspect its manifest and DEX for the excluded Accessibility service. Browser tests do not establish real-device permission behavior, delivery of overnight alerts, website detection or Play Protect acceptance.

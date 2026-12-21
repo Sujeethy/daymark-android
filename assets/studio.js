@@ -14,9 +14,11 @@ function intentLimit(t){
  const x=pendingQueue().find(q=>q.id===t.id)
  const pause=record(today).pause
  if(pause?.id===t.id&&pause.limit>value(t))return pause.limit
- return x?.limit||nextLimit(t)
+ if(x)return x.limit
+ if(state.trial?.id===t.id&&!state.trial.alt&&state.trial.dates.includes(today)&&value(t)<threshold(t))return threshold(t)
+ return nextLimit(t)
 }
-const skipped=(t,d=today)=>!!record(d).skips?.[t.id]&&!done(t,d)
+const skipped=(t,d=today)=>!!(record(d).skips?.[t.id]||t.deferred?.[d])&&!done(t,d)
 const amount=(t,n)=>n+' '+esc(n===1&&['pages','steps','cups','books','reps','glasses'].includes(t.unit)?t.unit==='glasses'?'glass':t.unit.slice(0,-1):t.unit)
 const nightNow=()=>new Date().toTimeString().slice(0,5)>=state.night
 function nextTask(timersOnly=false){
@@ -44,9 +46,10 @@ function spotlight(s,d){
  const cycleAction=resting?'focus':c?.single?resumeAfterBreak?'restDone:resume':'restDone':c?.step==='rest'?'rest':c?.step==='read'?'resumeCycle':'nextRead'
  const cycleLabel=resting?'View break':c?.single?resumeAfterBreak?'Resume timer':'Done':c?.step==='rest'?'Take a break':c?.step==='read'?'Resume reading':'Start next round'
  const act=!is?'today':!t?s.ts.length?'review:'+d:'add':active?'focus':c?cycleAction:inQueue?'queueStart':paused?'continue:'+t.id:'do:'+t.id
- const label=!is?'Back to today':!t?s.ts.length?'Review day':'Add routine':active?'Open timer':c?cycleLabel:t.kind==='check'?'Check in':t.kind==='count'?'Log '+amount(t,t.step):(value(t)||paused?'Resume':'Start')+' · '+mins(Math.ceil((intentLimit(t)-value(t))/60)*60)+(paused?' left':'')
+ const guide=t&&!active&&!c&&guideBoundary(t)
+ const label=!is?'Back to today':!t?s.ts.length?'Review day':'Add routine':active?'Open timer':c?cycleLabel:guide?.early?'Starts '+showTime(guide.q.from):guide&&guide.left<=0?'Replan':t.kind==='check'?'Check in':t.kind==='count'?'Log '+amount(t,t.step):(value(t)||paused?'Resume':'Start')+' · '+mins(Math.ceil(Math.min(guide?.left??Infinity,intentLimit(t)-value(t))/60)*60)+(paused?' left':'')
  const clockLabel=active?'<b id="mini">'+clock(sessionLimit(t)-value(t))+'</b>':resting?'<b id="restClock">'+clock(Math.ceil((state.breakEnd-Date.now())/1000))+'</b>':paused?' · '+mins(value(t))+' saved':t&&!c?' · '+time(dayTime(t)):''
- const note=paused&&record(today).sessions?.filter(x=>x.id===t.id).at(-1)?.notes
+ const note=t&&guidedNote(t)
  const quick=t&&!active&&!c&&!locked().includes(t)&&!protectedTimer(t)
  return '<section class="horizon"><canvas width="1000" height="600" id="landscape" aria-hidden="true"></canvas><div class="shade"></div><div class="lead">'+
  '<div class="over">'+svg('clock',15)+heading+clockLabel+'</div><h2>'+esc(title)+'</h2>'+(note?'<div class="resumeNote">'+esc(note)+'</div>':'')+
@@ -64,8 +67,12 @@ function planner(){
  const d=selected,ts=tasks(d),open=ts.filter(t=>!done(t,d)&&!skipped(t,d))
  const load=open.filter(t=>t.kind==='timer'&&!skipped(t,d)).reduce((n,t)=>n+remaining(t,d),0)
  return '<div class="row title"><h1>Plan</h1>'+btn('calendar',pretty(d)+svg('down',16),'datelink')+'</div>'+strip()+
+ '<div class="weekTools">'+btn(state.weekRules?'repeatWeek':'weekOptions',svg('today',18)+(state.weekRules?'Repeat weekly plan':'Plan seven days'),'soft')+(state.weekRules?btn('weekOptions','Edit','textBtn'):'')+
+ (state.lastBatch?btn('weekUndo','Undo week','textBtn'):'')+'</div>'+conflictNotice(d)+
  '<div class="panel pad"><h2>'+mins(load)+' remaining</h2><p>'+open.length+' open routines · '+pretty(d)+'</p>'+
- (d>=today?btn('pack',svg('clock',18)+'Fit to available time','primary'):'')+'</div>'+
+ (d>=today?(timerList(d).length?btn('advise',svg('clock',18)+'Plan around my day','primary')+btn('pack','Build a manual queue','manage'):'')+
+ btn('busy','Busy times · '+(blocksFor(d).length),'soft wide')+
+ (state.guided?.[d]?btn('clearGuided','Undo time changes','manage'):''):'')+'</div>'+
  '<div class="row space"><h2>Timeline</h2>'+btn('templates','Edit schedule','textBtn')+'</div>'+
  (ts.map(t=>btn(d<today?'review:'+d:'schedule:'+t.id,'<span>'+time(dayTime(t,d))+'</span>'+badge(t.icon)+'<span class="copy">'+esc(t.name)+'<small>'+(done(t,d)?'Done':skipped(t,d)?'Skipped':t.kind==='timer'?mins(remaining(t,d)):t.kind==='check'?'Check-in':value(t,d)+' / '+t.goal)+(t.times?.[d]?' · Moved':'')+'</small></span>'+svg('right',15),'slot')).join('')||'<p>No routines on this date.</p>')+
  btn('examples','Browse routine ideas','soft wide')
@@ -103,7 +110,7 @@ function previewQueue(){
 function queued(){
  const queue=state.queues?.[today]||[]
  const pending=pendingQueue()
- if(!queue.length||state.cycle||state.session)return ''
+ if(!queue.length||state.cycle||state.session||state.guided?.[today]&&pending.length)return ''
  return btn('viewQueue',svg('list',18)+(pending.length?pending.length+' left in your session':'Session complete')+svg('right',15),'banner')
 
 }
@@ -115,11 +122,12 @@ function studio(a,id,t,b){
   if(!t||live(t)||locked().includes(t)||protectedTimer(t)||state.cycle?.id===id)return
   day.skips??={};day.skips[id]=true;if(day.pause?.id===id)delete day.pause
   commit('Skipped today · restore from Routines');break
- case 'restore':delete day.skips[id];commit('Back on today’s list');break
+ case 'restore':if(day.skips)delete day.skips[id];if(t.deferred)delete t.deferred[today];commit('Back on today’s list');break
  case 'schedule':schedule(t);break
  case 'move':{
   if(!$('slot').value)return tell('Pick a time.')
   if(live(t)||locked().includes(t))return tell('Finish the active task first.')
+  if(state.guided?.[selected])clearGuided(selected)
   t.times??={}
   t.times[selected]=$('slot').value
   commit('Time updated for '+pretty(selected));break
@@ -128,6 +136,7 @@ function studio(a,id,t,b){
  case 'pack':sessionBudget();break
  case 'previewQueue':previewQueue();break
  case 'saveQueue':
+  clearGuided(selected)
   if(selected===today){delete day.pin;delete day.pause;delete day.receipt}
   state.queues??={}
   state.queues[selected]=proposal.map(x=>({id:x.id,limit:Math.min(find(x.id).goal,value(find(x.id),selected)+x.minutes*60)}))
@@ -135,9 +144,9 @@ function studio(a,id,t,b){
  case 'viewQueue':show('Your session',(state.queues[today]||[]).map(q=>{
   const item=find(q.id)
   if(!item)return ''
-  return '<div class="line">'+esc(item.name)+'<em>'+(value(item)>=q.limit?'Done':mins(q.limit-value(item))+' left')+'</em></div>'
+  return '<div class="line">'+(q.from!=null?showTime(q.from)+' · ':'')+esc(item.name)+'<em>'+(value(item)>=q.limit?'Done':mins(q.limit-value(item))+' left')+'</em></div>'
  }).join('')+(pendingQueue().length?btn('queueStart','Start next timer','primary'):'')+btn('queueClear','Clear queue','manage'));break
- case 'queueClear':delete state.queues[today];commit();break
+ case 'queueClear':clearGuided(today);commit();break
  case 'queueStart':{
   const x=pendingQueue()[0]
   if(x)run(find(x.id),intentLimit(find(x.id)))

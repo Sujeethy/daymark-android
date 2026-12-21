@@ -46,7 +46,7 @@ function captureAction(a,b,t,id){
   const c=state.cycle
   if(!c?.single)return
   delete state.cycle;delete state.breakEnd
-  if(id==='resume'&&c.limit>value(find(c.id)))run(find(c.id),c.limit)
+  if(id==='resume'&&c.limit>value(find(c.id))){persist();go('today');run(find(c.id),c.limit)}
   else {persist();go('today')}
   break
  }
@@ -72,7 +72,7 @@ function sessionReceipt(t){
  const next=pendingQueue()[0]
  return '<h1>Session saved</h1><section class="panel pad center immersion"><canvas id="landscape" width="1000" height="600" aria-hidden="true"></canvas><div class="successMark">'+svg('check',42)+'</div><h2 class="mid">'+esc(t.name)+'</h2><div class="big">'+mins(log?.seconds||value(t))+'</div><p class="saved">'+mins(value(t))+' logged today · '+level(t)+'</p>'+
  (log?.notes?'<div class="previous">'+esc(log.notes)+'</div>':'')+
- btn('receiptDone','Done','primary')+btn('startRest:'+t.id+',5',svg('clock',18)+'Take a 5 min break','soft wide')+
- (next?btn('queueStart','Next · '+esc(find(next.id).name),'soft wide'):'')+
+ recoveryButton(t)+btn('receiptDone','Done','primary')+btn('startRest:'+t.id+',5',svg('clock',18)+'Take a 5 min break','soft wide')+
+ (next&&next.id!==t.id?btn('queueStart','Next · '+esc(find(next.id).name),'soft wide'):'')+
  btn('details:'+t.id,'View progress or continue','manage')+'</section>'
 }

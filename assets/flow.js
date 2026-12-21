@@ -57,7 +57,7 @@ function cyclePanel(){
  const c=state.cycle
  if(!c)return state.session?'':btn('cycle',svg('book',18)+'Read & enjoy'+svg('right',16),'cycle')
  const remaining=Math.max(0,Math.ceil(((state.breakEnd||0)-Date.now())/1000))
- if(c.single)return '<div class="panel pad phase"><h2>'+(remaining?'Enjoy your break':'Break complete')+'</h2><div class="restArt"><strong id="restClock">'+clock(remaining)+'</strong></div><p>'+esc(find(c.id).name)+' · '+mins(value(find(c.id)))+' saved</p>'+
+ if(c.single)return '<div class="panel pad phase"><h2>'+(remaining?'Enjoy your break':'Break complete')+'</h2><div class="restArt"><strong id="restClock">'+clock(remaining)+'</strong></div><p>'+esc(find(c.id).name)+' · '+mins(value(find(c.id)))+' saved</p>'+(guidedNote(find(c.id))?'<p class="resumeCue">'+esc(guidedNote(find(c.id)))+'</p>':'')+
  (c.limit>value(find(c.id))?btn('restDone:resume',remaining?'End break & resume':'Resume timer','primary'):'')+btn('restDone',remaining?'End break':'Back to today','soft wide')+'</div>'
  const read=c.step==='read',rest=c.step==='rest'
  return '<div class="panel pad phase"><div class="row"><b>Round '+c.index+' / '+c.rounds+'</b>'+btn('endCycle','End mode','textBtn')+'</div><h2>'+(read?'Reading':rest?'Reading saved':'Enjoy your break')+'</h2>'+
