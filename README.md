@@ -2,7 +2,7 @@
 
 Plan a week, time a study session, keep a revision list and review where your time went. Set a smaller minimum for busy days without losing your regular target. The app uses a dark theme even when Android uses a light theme. Your history stays on your device.
 
-[Download Daymark Tracker 2.3](https://github.com/Sujeethy/daymark-android/releases/download/v2.3/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v2.3) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
+[Download Daymark Tracker 2.2](https://github.com/Sujeethy/daymark-android/releases/download/v2.2/Daymark-Tracker.apk) · [All release files](https://github.com/Sujeethy/daymark-android/releases/tag/v2.2) · [Original 1.0 source](https://github.com/Sujeethy/daymark-android/tree/0d20c4dc438b8c24186898619d1a58f4db825f6c)
 
 <p>
   <img src="docs/today.png" width="30%" alt="Daily routine list with sample progress">
@@ -79,9 +79,9 @@ Choose a timer to receive reading credit, then choose reading minutes, break min
 | Android Accessibility service | Absent | Included |
 | Automatic app and supported website blocking | No | Yes, with consent and setup |
 
-**Scan for Tracker 2.3** on Android 9 or newer with a current Android System WebView.
+**Scan for Tracker 2.2** on Android 9 or newer with a current Android System WebView.
 
-<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 2.3">
+<img src="docs/Daymark-Tracker-QR.png" width="240" alt="Download Tracker 2.2">
 
 Open the downloaded APK and review the installation prompt. Keep Play Protect enabled. Google documents [installation restrictions on apps declaring Accessibility](https://developers.google.com/android/play-protect/warning-dev-guidance). If Android blocks Shield, Tracker omits that service entirely. No build is guaranteed to install on every phone. Both editions share an application ID and signing identity, so installing one replaces the other. Installing Tracker removes Shield enforcement.
 
