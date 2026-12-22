@@ -44,6 +44,66 @@ public class PlanTest {
         expect(new Plan(data.toString(),Plan.at(monday,"10:00")).locked()==null,"moved later today");
         expect(new Plan(data.toString(),Plan.at(monday,"17:30")).locked()!=null,"moved reminder due");
         expect(Plan.time(work,monday.plusDays(2)).equals("09:00"),"recurrence unchanged");
+
+        // nextLockTime tests
+        JSONObject lockData=new JSONObject().put("plan",new JSONArray().put(
+            new JSONObject().put("id","r1").put("days","0123456").put("name","Read")
+                .put("kind","timer").put("time","10:00").put("goal",1200).put("block","standard")))
+            .put("armed",true);
+        long t0=Plan.at(monday,"09:00");
+        expect(new Plan(lockData.toString(),t0).nextLockTime()==Plan.at(monday,"10:00"),"nextLockTime upcoming");
+        expect(new Plan(lockData.toString(),Plan.at(monday,"10:00")).nextLockTime()==Long.MAX_VALUE,"nextLockTime when already locked");
+        lockData.put("armed",false);
+        expect(new Plan(lockData.toString(),t0).nextLockTime()==Long.MAX_VALUE,"nextLockTime when disarmed");
+
+        // Read & Enjoy state-transition tests
+        JSONObject readTask=new JSONObject().put("id","rd").put("days","0123456").put("name","Reading")
+            .put("kind","timer").put("time","08:00").put("goal",1800);
+        JSONObject rData=new JSONObject().put("plan",new JSONArray().put(readTask));
+        long rStart=Plan.at(monday,"09:00");
+        rData.put("cycle",new JSONObject().put("work",1).put("rest",1).put("rounds",2).put("id","rd")
+            .put("index",1).put("date",monday.toString()).put("step","read").put("limit",60));
+        rData.put("session",new JSONObject().put("id","rd").put("date",monday.toString())
+            .put("start",rStart).put("base",0).put("limit",60).put("notes","Ch 1"));
+        expect(!Plan.settleSession(rData,rStart+30000,false),"not yet finished");
+        expect(Plan.settleSession(rData,rStart+60000,false),"round 1 settled");
+        expect(!rData.has("session"),"session cleared after settle");
+        expect("rest".equals(rData.getJSONObject("cycle").optString("step")),"cycle moves to rest");
+        expect(rData.getJSONObject("history").getJSONObject(monday.toString()).getJSONArray("sessions").length()==1,"session logged");
+        expect(Plan.startEnjoy(rData,rStart+90000,"rd",1),"startEnjoy round 1");
+        expect("enjoy".equals(rData.getJSONObject("cycle").optString("step")),"cycle step enjoy");
+        expect(rData.optLong("breakEnd")==rStart+150000,"breakEnd matches rest");
+        // extendEnjoy while active and after expiry
+        expect(Plan.extendEnjoy(rData,rStart+100000,"rd",2,1,1,2,1,false,0),"extendEnjoy active");
+        expect(rData.optLong("breakEnd")==rStart+270000,"breakEnd extended by 2m");
+        expect(Plan.extendEnjoy(rData,rStart+300000,"rd",5,1,1,2,1,false,0),"extendEnjoy expired");
+        expect(rData.optLong("breakEnd")==rStart+600000,"expired breakEnd anchored to now");
+        // startNextRead advances round
+        expect(Plan.startNextRead(rData,rStart+600000),"startNextRead round 2");
+        expect(rData.getJSONObject("cycle").getInt("index")==2,"index incremented to 2");
+        expect(!rData.has("breakEnd"),"breakEnd removed on next read");
+        expect(rData.getJSONObject("session").getInt("limit")==120,"round 2 limit 120s");
+        // Finish final round -> cycle removed + receipt set
+        expect(Plan.settleSession(rData,rStart+660000,false),"round 2 settled");
+        expect(!rData.has("cycle"),"cycle removed after final round");
+        expect("rd".equals(rData.getJSONObject("history").getJSONObject(monday.toString()).optString("receipt")),"receipt set on final round");
+        // extendReading after final round restores cycle cleanly without double-counting wait time
+        expect(Plan.extendReading(rData,rStart+720000,"rd",2,1,1,2,2),"extendReading restores final round");
+        expect(rData.getJSONObject("cycle").getInt("index")==2,"restored index 2");
+        expect(rData.getJSONObject("session").getInt("base")==120,"wait time not double counted");
+        expect(rData.getJSONObject("session").getInt("limit")==240,"extended limit is base+120s");
+        // Settle restored round and start fallback single break
+        expect(Plan.settleSession(rData,rStart+840000,false),"restored round settled");
+        expect(Plan.startEnjoy(rData,rStart+840000,"rd",5),"fallback single break");
+        expect(rData.getJSONObject("cycle").optBoolean("single"),"fallback cycle is single");
+        // Single break resume
+        rData.getJSONObject("cycle").put("limit",300);
+        expect(Plan.startNextRead(rData,rStart+900000),"single break resume");
+        expect(!rData.has("cycle")&&rData.getJSONObject("session").getInt("limit")==300,"resumed session target preserved");
+        // endCycle
+        expect(Plan.endCycle(rData,rStart+910000),"endCycle");
+        expect(!rData.has("session")&&!rData.has("cycle")&&!rData.has("breakEnd"),"endCycle clears state");
+
         System.out.println("Plan tests passed");
     }
 }

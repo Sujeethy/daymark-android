@@ -54,7 +54,7 @@ header{height:60px}
 .segments button{font-size:12px;border-radius:12px;color:#b2bdd4;padding:9px 12px}
 .segments .picked{background:#344467;color:#fff}
 .restArt{background:linear-gradient(0deg,#14203877,#10153255),url(peaks.svg) center/cover;border-radius:22px;margin:18px 0;display:grid;place-items:center;height:220px}
-#restClock{border:1px solid #abffea77;background:#09182dbc;border-radius:100%;width:155px;height:155px;font-size:35px;box-shadow:0 0 0 9px #8cd4ff14,0 0 0 22px #a5ceff12;animation:breathe 5s infinite alternate ease-in-out}
-@keyframes breathe{to{box-shadow:0 0 0 18px #8cd4ff17,0 0 0 40px #a5ceff12}}
-@media(prefers-reduced-motion:reduce){#restClock{animation:none}}
+#restClock{border:1px solid #abffea77;background:#09182dbc;border-radius:100%;width:155px;height:155px;font-size:35px;box-shadow:0 0 0 9px #8cd4ff14,0 0 0 22px #a5ceff12}
+.extendRow{display:flex;gap:10px;margin-top:10px}
+.extendRow button{flex:1;justify-content:center}
 @media(max-width:355px){.segments button{padding:8px}.shortcuts .cycle{font-size:13px}}

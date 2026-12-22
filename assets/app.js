@@ -7,7 +7,7 @@ const pretty=d=>date(d).toLocaleDateString('en-US',{weekday:'short',month:'short
 const mins=sec=>sec<60&&sec>0?'&lt;1 min':sec>=3600&&sec%3600<60?Math.floor(sec/3600)+'h':(sec>=3600?Math.floor(sec/3600)+'h ':'')+Math.floor(sec%3600/60)+' min'
 const clock=s=>(s>=3600?pad(Math.floor(s/3600))+':':'')+pad(Math.floor(s%3600/60))+':'+pad(s%60)
 const clone=x=>JSON.parse(JSON.stringify(x))
-let today=nowKey(),selected=today,page='today',filter='All',dialog='',draft,apps,access={},toastId,escapeTime,screen,screenDate
+let today=nowKey(),selected=today,page='today',filter='All',dialog='',draft,apps,access={},toastId,tickId,escapeTime,screen,screenDate
 const read=()=>JSON.parse(phone?phone.load():localStorage.daymark||'{}')
 let state=read()
 const fresh=!state.plan
@@ -18,6 +18,7 @@ function persist(){
     let raw=JSON.stringify(state)
     if(phone){if(!phone.save(raw))throw Error()}else localStorage.daymark=raw
   }catch(e){tell('Could not save changes. Check available storage.');return false}
+  scheduleTick()
   return true
 }
 const newDay=()=>({values:{},exits:{},started:{},note:''})
@@ -71,13 +72,15 @@ function show(title,body,key='sheet'){
   dialog=key
   $('modal').innerHTML='<section role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="row sheethead"><h2>'+esc(title)+'</h2>'+icon('close','close','Close')+'</div>'+body+'</section>'
   $('modal').hidden=false;document.body.classList.add('open')
+  scheduleTick()
 }
-function hide(){dialog='';$('modal').hidden=true;$('modal').innerHTML='';document.body.classList.remove('open')}
+function hide(){dialog='';$('modal').hidden=true;$('modal').innerHTML='';document.body.classList.remove('open');scheduleTick()}
 function commit(msg){if(!persist())return;hide();render();if(msg)tell(msg)}
 function go(key){hide();page=key;selected=today;filter='All';render();window.scrollTo(0,0)}
 window.home=()=>go('today')
 window.goBack=()=>{if(dialog)hide();else if(page!=='today'||selected!==today)go('today');else return false;return true}
 function refresh(){
+  if(phone){const latest=read();if(latest.plan)state=latest}
   rollover();persist()
   access=phone?JSON.parse(phone.status()):{}
   screenDate=null
@@ -85,11 +88,17 @@ function refresh(){
   if(dialog==='settings')settings()
 }
 window.refresh=refresh
+window.syncFromPhone=()=>{
+  if(!phone)return
+  const latest=read()
+  if(latest.plan){state=latest;rollover();render();scheduleTick()}
+}
 function render(){
   $('top').innerHTML=btn('today',homeLogo+'Daymark','brand')+'<div>'+icon('guide','help','Quick tour')+icon('shield','shield','Distractions')+icon('settings','settings','Settings')+icon('add','plus','Add routine','ico addNow')+'</div>'
   $('nav').innerHTML=Object.entries({today:'Today',plan:'Plan',focus:'Focus',insights:'Insights',library:'Library'}).map(([k,label])=>btn(k,svg(({plan:'list',library:'book'})[k]||k,22)+label,k===page?'active':'')).join('')
   $('main').innerHTML=({today:daily,plan:planner,focus:focusPage,insights,library,shield})[page]()
   paint()
+  scheduleTick()
 }
 function strip(){
   let base=shift(selected,-((date(selected).getDay()+6)%7))
@@ -257,12 +266,13 @@ function permission(k,title,desc){
 function settings(){
   show('Settings','<h3>Reminders</h3>'+toggle('alerts','Daily notifications',state.alerts)+field('Evening review','night',state.night,'time')+
     toggle('repeat','Extra reminders',!!state.repeat)+'<p>Repeat at 15, 30 and 45 minutes for unfinished required routines with reminders on.</p>'+
-    toggle('floating','Floating timer',!!state.floating)+'<p>Show a countdown over other apps. Tap to return or hold to hide. Android controls where it appears.</p>'+
+    toggle('floating','Floating timer',!!state.floating)+'<p>Show a draggable countdown over other apps. Swipe to the edge or tap its arrow to tuck it like a quick ball.</p>'+
+    toggle('autoHideFloat','Auto-hide floating timer',!!state.autoHideFloat)+'<p>Tuck the floating timer into a small edge tab after 4 seconds. Tap the tab anytime to peek.</p>'+
     (access.overlay?'':btn('overlay','Allow display over other apps','soft wide'))+
     '<h3>Android access</h3>'+permission('notifications','Notifications','Routine and review alerts')+permission('exact','Alarms & reminders','Without access, alerts may arrive late.')+permission('usage','Usage access','Screen time and unlocks')+(withShield?permission('service','Accessibility','Daymark Shield'):'')+
     (access.notifications?btn('grant:test','Send a test notification','manage'):'')+
     settingsPlan()+'<h3>Personalize</h3>'+btn('templates','Manage routines'+svg('right',18),'line')+btn('examples','Browse examples'+svg('right',18),'line')+
-    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.2 · Saved on this device only. Uninstalling clears your history.</p>','settings')
+    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.3 · Saved on this device only. Uninstalling clears your history.</p>','settings')
 }
 function appList(){
   if(!phone)return tell('App selection is available in the Android app.')
@@ -378,7 +388,7 @@ document.addEventListener('change',e=>{
     if(el.checked)state.apps.push(pkg)
     persist();render()
   }
-  if(['repeat','floating'].includes(el.id)){
+  if(['repeat','floating','autoHideFloat'].includes(el.id)){
     state[el.id]=el.checked;persist()
     if(el.checked&&el.id==='floating'&&!access.overlay)phone?.request('overlay')
   }
@@ -389,11 +399,46 @@ document.addEventListener('change',e=>{
   }
 })
 let lastProgress='',lastMinute=Math.floor(Date.now()/60000)
-setInterval(()=>{
+function scheduleTick(){
+  clearTimeout(tickId);tickId=null
+  if(document.hidden)return
+  const now=Date.now()
+  let delay
+  if(state.session){
+    const t=find(state.session.id)
+    const deadline=t?state.session.start+(sessionLimit(t)-(record(state.session.date).values[t.id]||0))*1000:now+200
+    delay=deadline>now?Math.min(1000,Math.max(50,deadline-now+20)):200
+  }else if(state.breakEnd&&state.breakEnd>now){
+    delay=Math.min(1000,Math.max(50,state.breakEnd-now+20))
+  }else if(dialog==='exit'&&escapeTime>now){
+    delay=Math.min(1000,Math.max(50,escapeTime-now+20))
+  }else{
+    delay=Math.max(500,60000-(now%60000))
+  }
+  tickId=setTimeout(tick,delay)
+}
+function tick(){
+  clearTimeout(tickId);tickId=null
+  if(document.hidden)return
   if(today!==nowKey()){refresh();return}
   let min=Math.floor(Date.now()/60000)
-  if(settle()){persist();render()}
-  if(state.breakEnd&&state.breakEnd<=Date.now()){delete state.breakEnd;persist();render();tell('Break finished')}
+  const activeSess=state.session?{...state.session}:null
+  const activeTask=activeSess&&find(activeSess.id)
+  const expectedEnd=activeTask?activeSess.start+(sessionLimit(activeTask)-(record(activeSess.date).values[activeTask.id]||0))*1000:0
+  const wasCycle=!!(state.cycle&&!state.cycle.single)
+  if(settle()){
+    persist();render()
+    if(phone&&activeTask){
+      phone.markAlerted((wasCycle?'read:':'timer:')+activeTask.id+':'+expectedEnd)
+      phone.chime()
+    }
+  }
+  if(state.breakEnd&&state.breakEnd<=Date.now()){
+    const endedAt=state.breakEnd,isCycleBreak=!!(state.cycle&&!state.cycle.single)
+    delete state.breakEnd;persist();render()
+    if(phone){phone.markAlerted('break:'+endedAt);phone.chime()}
+    tell(isCycleBreak?'Enjoy time complete · ready to read?':'Break finished')
+  }
   if($('restClock')&&state.breakEnd)$('restClock').textContent=clock(Math.ceil((state.breakEnd-Date.now())/1000))
   if(state.session){
     const t=find(state.session.id),v=value(t)
@@ -410,6 +455,8 @@ setInterval(()=>{
     if($('ring'))$('ring').style.setProperty('--progress',360*v/sessionLimit(t)+'deg')
   }
   modeTick()
-},500)
+  scheduleTick()
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
 refresh()
 planPrompt()

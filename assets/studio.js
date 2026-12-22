@@ -54,6 +54,7 @@ function spotlight(s,d){
  return '<section class="horizon"><canvas width="1000" height="600" id="landscape" aria-hidden="true"></canvas><div class="shade"></div><div class="lead">'+
  '<div class="over">'+svg('clock',15)+heading+clockLabel+'</div><h2>'+esc(title)+'</h2>'+(note?'<div class="resumeNote">'+esc(note)+'</div>':'')+
  '<div class="leadActions">'+btn(act,svg(act==='restDone'?'check':t&&t.kind==='timer'?'play':!t?'right':'check',15)+label,'sunrise')+
+ (c&&!c.single&&c.step==='rest'?btn('extendRead:5','+5 min','ghost'):c&&!c.single&&c.step==='enjoy'&&!resting?btn('extendEnjoy:5','+5 min','ghost'):'')+
  (quick&&t.kind!=='check'?btn('finish:'+t.id,'Mark done','ghost'):active?btn('do:'+t.id,'Pause','ghost'):wrap?btn('tomorrow','Tomorrow','ghost'):'')+
  (quick&&!paused?btn('skip:'+t.id,'Skip','ghost'):'')+'</div></div>'+
  '<div class="score">'+btn('filterBy:Done',svg('check',17)+n+' of '+s.ts.length)+'<span>'+svg('focus',17)+mins(s.seconds)+'</span>'+btn('awards',star+points(d)+' XP')+'</div></section>'

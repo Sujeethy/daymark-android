@@ -12,19 +12,94 @@ import org.json.*;
 public class Shield extends AccessibilityService {
     static volatile boolean connected;
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private PowerManager pm;
+    private SharedPreferences prefs;
+    private boolean interactive=true;
+    private boolean dirty=true;
+    private boolean rxRegistered;
     private long last;
-    private String previous;
     private Plan cached;
-    private final Runnable poll=new Runnable(){
-        public void run(){check();handler.postDelayed(this,1800);}
+    private final Runnable poll=this::checkAndSchedule;
+    private final Runnable inspect=this::checkAndSchedule;
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefListener=(sp,key)->{
+        if("state".equals(key)){
+            dirty=true;
+            handler.post(this::checkAndSchedule);
+        }
     };
-    @Override protected void onServiceConnected(){connected=true;handler.removeCallbacks(poll);handler.post(poll);}
-    @Override public void onDestroy(){connected=false;handler.removeCallbacksAndMessages(null);super.onDestroy();}
+    private final BroadcastReceiver screenRx=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            String act=intent.getAction();
+            if(Intent.ACTION_SCREEN_OFF.equals(act)){
+                interactive=false;
+                handler.removeCallbacks(poll);
+                handler.removeCallbacks(inspect);
+            }else if(Intent.ACTION_SCREEN_ON.equals(act)){
+                interactive=true;
+                handler.post(Shield.this::checkAndSchedule);
+            }
+        }
+    };
+    @Override protected void onServiceConnected(){
+        connected=true;
+        pm=getSystemService(PowerManager.class);
+        prefs=Plan.prefs(this);
+        interactive=pm==null||pm.isInteractive();
+        dirty=true;
+        prefs.unregisterOnSharedPreferenceChangeListener(prefListener);
+        prefs.registerOnSharedPreferenceChangeListener(prefListener);
+        if(!rxRegistered){
+            IntentFilter filter=new IntentFilter();
+            filter.addAction(Intent.ACTION_SCREEN_OFF);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(screenRx,filter,Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screenRx,filter);
+            rxRegistered=true;
+        }
+        handler.removeCallbacks(poll);
+        handler.post(this::checkAndSchedule);
+    }
+    @Override public void onDestroy(){
+        connected=false;
+        handler.removeCallbacksAndMessages(null);
+        if(prefs!=null)prefs.unregisterOnSharedPreferenceChangeListener(prefListener);
+        if(rxRegistered){
+            try{unregisterReceiver(screenRx);}catch(Exception ignored){}
+            rxRegistered=false;
+        }
+        super.onDestroy();
+    }
     @Override public void onInterrupt(){}
-    private final Runnable inspect=this::check;
+    private void ensureCached(long now) throws JSONException {
+        if(dirty||cached==null){
+            cached=new Plan(Plan.raw(this),now);
+            dirty=false;
+        }else if(cached.data.optBoolean("armed")&&Math.abs(now-cached.now)>800){
+            // Re-evaluate local time without parsing every roadmap item and history entry on each event.
+            cached=new Plan(cached.data,now);
+        }
+    }
     @Override public void onAccessibilityEvent(AccessibilityEvent e){
+        if(!interactive)return;
+        try{
+            ensureCached(System.currentTimeMillis());
+            if(!cached.data.optBoolean("armed"))return;
+            int type=e.getEventType();
+            if(Plan.list(cached.data,"sites").length()==0
+                &&(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED||type==AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED)){
+                return;
+            }
+        }catch(Exception ignored){return;}
         handler.removeCallbacks(inspect);
-        handler.postDelayed(inspect,90);
+        handler.postDelayed(inspect,120);
+    }
+    static boolean isSupportedBrowser(String pkg){
+        switch(pkg){
+            case "com.android.chrome":case "com.chrome.beta":case "com.brave.browser":
+            case "com.microsoft.emmx":case "org.mozilla.firefox":
+                return true;
+            default:return false;
+        }
     }
     static boolean matches(String address,JSONArray sites){
         try{
@@ -56,31 +131,40 @@ public class Shield extends AccessibilityService {
         }
         return false;
     }
-    private void check(){
+    private void checkAndSchedule(){
+        handler.removeCallbacks(poll);
+        if(!interactive)return;
         long now=System.currentTimeMillis();
-        if(SystemClock.elapsedRealtime()-last<800||!getSystemService(PowerManager.class).isInteractive())return;
-        String raw=Plan.raw(this);
         try{
-            if(!raw.equals(previous)||cached==null){
-                cached=new Plan(raw,now);
-                previous=raw;
-            }else if(cached.data.optBoolean("armed")&&Math.abs(now-cached.now)>800){
-                // Re-evaluate local time without parsing every roadmap item and history entry on each poll.
-                cached=new Plan(cached.data,now);
-            }
+            ensureCached(now);
+            if(!cached.data.optBoolean("armed"))return;
             String lock=cached.locked();
-            if(lock==null)return;
+            if(lock==null){
+                long next=cached.nextLockTime();
+                if(next<Long.MAX_VALUE){
+                    handler.postDelayed(poll,Math.max(1000L,next-now+250L));
+                }
+                return;
+            }
+            JSONArray sites=Plan.list(cached.data,"sites");
+            if(SystemClock.elapsedRealtime()-last<800){
+                if(sites.length()>0)handler.postDelayed(poll,1000);
+                return;
+            }
             AccessibilityNodeInfo root=getRootInActiveWindow();
             if(root==null)return;
+            String pkg;
             boolean block;
             try{
-                String pkg=String.valueOf(root.getPackageName());
+                pkg=String.valueOf(root.getPackageName());
                 block=(Plan.contains(Plan.list(cached.data,"apps"),pkg)
-                    ||blockedSite(root,pkg,Plan.list(cached.data,"sites")))&&Main.safeTarget(this,pkg);
+                    ||blockedSite(root,pkg,sites))&&Main.safeTarget(this,pkg);
             }finally{root.recycle();}
             if(block&&performGlobalAction(GLOBAL_ACTION_HOME)){
                 last=SystemClock.elapsedRealtime();
                 Toast.makeText(this,"Daymark • Finish "+lock+" first",Toast.LENGTH_SHORT).show();
+            }else if(sites.length()>0&&isSupportedBrowser(pkg)){
+                handler.postDelayed(poll,2500);
             }
         }catch(Exception ignored){/* Windows can disappear between the event and lookup. */}
     }

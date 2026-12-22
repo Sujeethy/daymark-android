@@ -58,11 +58,17 @@ function cyclePanel(){
  if(!c)return state.session?'':btn('cycle',svg('book',18)+'Read & enjoy'+svg('right',16),'cycle')
  const remaining=Math.max(0,Math.ceil(((state.breakEnd||0)-Date.now())/1000))
  if(c.single)return '<div class="panel pad phase"><h2>'+(remaining?'Enjoy your break':'Break complete')+'</h2><div class="restArt"><strong id="restClock">'+clock(remaining)+'</strong></div><p>'+esc(find(c.id).name)+' · '+mins(value(find(c.id)))+' saved</p>'+(guidedNote(find(c.id))?'<p class="resumeCue">'+esc(guidedNote(find(c.id)))+'</p>':'')+
+ '<div class="extendRow">'+btn('extendEnjoy:2','+2 min','soft')+btn('extendEnjoy:5','+5 min','soft')+'</div>'+
  (c.limit>value(find(c.id))?btn('restDone:resume',remaining?'End break & resume':'Resume timer','primary'):'')+btn('restDone',remaining?'End break':'Back to today','soft wide')+'</div>'
  const read=c.step==='read',rest=c.step==='rest'
- return '<div class="panel pad phase"><div class="row"><b>Round '+c.index+' / '+c.rounds+'</b>'+btn('endCycle','End mode','textBtn')+'</div><h2>'+(read?'Reading':rest?'Reading saved':'Enjoy your break')+'</h2>'+
- (read?(state.session?'':btn('resumeCycle','Resume reading','primary')):rest?btn('rest','Enjoy '+c.rest+' min','primary'):
- '<div class="restArt"><strong id="restClock">'+clock(remaining)+'</strong></div><p>'+(remaining?['Stretch or take a short walk.','Enjoy a song or a little screen time.','Get a drink and rest your eyes.'][(c.index-1)%3]:'Break complete. Start when you’re ready.')+'</p>'+btn('nextRead',remaining?'Skip rest & read':'Start next round','primary'))+'</div>'
+ return '<div class="panel pad phase"><div class="row"><b>Round '+c.index+' / '+c.rounds+'</b>'+btn('endCycle','End mode','textBtn')+'</div><h2>'+(read?'Reading':rest?'Reading complete':remaining?'Enjoy your break':'Enjoy time complete')+'</h2>'+
+ (read?(state.session?'':btn('resumeCycle','Resume reading','primary')):rest?
+ '<p>'+esc(find(c.id).name)+' · '+mins(value(find(c.id)))+' logged today. Start enjoying or add a few more minutes.</p>'+
+ btn('rest','Enjoy '+c.rest+' min','primary')+
+ '<div class="extendRow">'+btn('extendRead:2','+2 min read','soft')+btn('extendRead:5','+5 min read','soft')+'</div>':
+ '<div class="restArt"><strong id="restClock">'+clock(remaining)+'</strong></div><p>'+(remaining?['Stretch or take a short walk.','Enjoy a song or a little screen time.','Get a drink and rest your eyes.'][(c.index-1)%3]:'Ready for Round '+(c.index+1)+', or continue enjoying a few more minutes?')+'</p>'+
+ (remaining?'<div class="extendRow">'+btn('extendEnjoy:2','+2 min','soft')+btn('extendEnjoy:5','+5 min','soft')+'</div>'+btn('nextRead','Skip rest & read','primary'):
+ btn('nextRead','Start next round','primary')+'<div class="extendRow">'+btn('extendEnjoy:2','+2 min enjoy','soft')+btn('extendEnjoy:5','+5 min enjoy','soft')+'</div>'))+'</div>'
 }
 function readRound(){
  const c=state.cycle,t=find(c.id)
@@ -74,7 +80,7 @@ function completeRound(t){
  const c=state.cycle
  if(!c||c.id!==t.id||value(t)<c.limit)return
  if(c.index===c.rounds){delete state.cycle;tell('All rounds complete · '+mins(c.work*c.rounds*60)+' read')}
- else c.step='rest'
+ else{c.step='rest';if(!done(t))tell('Reading complete · start enjoying or add extra time')}
 }
 function flowAction(a,id,t,b){
  switch(a){
@@ -94,6 +100,16 @@ function flowAction(a,id,t,b){
  }
  case 'resumeCycle':run(find(state.cycle.id),state.cycle.limit);break
  case 'rest':state.cycle.step='enjoy';state.breakEnd=Date.now()+60000*state.cycle.rest;commit();go('focus');break
+ case 'extendRead':{
+   const extra=Number(id)||5,c=state.cycle,target=c&&find(c.id)
+   if(!c||!target||state.session)return
+   c.step='read';c.limit=value(target)+extra*60;run(target,c.limit);break
+ }
+ case 'extendEnjoy':{
+   const extra=Number(id)||5,c=state.cycle
+   if(!c)return
+   c.step='enjoy';state.breakEnd=Math.max(Date.now(),state.breakEnd||0)+extra*60000;commit('Added '+extra+' min');break
+ }
  case 'nextRead':delete state.breakEnd;state.cycle.index++;readRound();break
  case 'endCycle':if(state.session)settle(true);delete state.cycle;delete state.breakEnd;delete record(today).receipt;commit('Mode ended · reading saved');go('today');break
  case 'overlay':phone?.request('overlay');break

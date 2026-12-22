@@ -19,10 +19,22 @@ import java.util.*;
 import org.json.*;
 
 public class Main extends Activity {
+    static volatile Main current;
+    static void notifyStateChanged(){
+        Main m=current;
+        if(m!=null&&!m.isDestroyed()&&m.web!=null){
+            m.runOnUiThread(()->{
+                if(!m.isDestroyed()&&m.web!=null){
+                    m.web.evaluateJavascript("window.syncFromPhone?.()",null);
+                }
+            });
+        }
+    }
     WebView web;
     static final String BASE="https://daymark.invalid/";
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        current=this;
         Reminders.channel(this);
         web=new WebView(this);
         android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
@@ -64,8 +76,26 @@ public class Main extends Activity {
         getIntent().removeExtra("page");
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);route();}
-    @Override protected void onResume(){super.onResume();Countdown.visible=true;Reminders.schedule(this);web.evaluateJavascript("window.refresh?.()",null);}
-    @Override protected void onStop(){Countdown.visible=false;super.onStop();}
+    @Override protected void onResume(){
+        super.onResume();
+        web.onResume();
+        web.resumeTimers();
+        current=this;
+        Countdown.onVisibilityChanged(this,true);
+        try{getSystemService(NotificationManager.class).cancel(Reminders.PHASE_NOTIFY_ID);}catch(Exception ignored){}
+        Reminders.schedule(this);
+        web.evaluateJavascript("window.refresh?.()",null);
+    }
+    @Override protected void onStop(){
+        Countdown.onVisibilityChanged(this,false);
+        web.onPause();
+        web.pauseTimers();
+        super.onStop();
+    }
+    @Override protected void onDestroy(){
+        if(current==this)current=null;
+        super.onDestroy();
+    }
     @Override public void onRequestPermissionsResult(int code,String[] perms,int[] results){
         super.onRequestPermissionsResult(code,perms,results);
         if(code==74){
@@ -173,6 +203,8 @@ public class Main extends Activity {
                 return true;
             }catch(Exception e){return false;}
         }
+        @JavascriptInterface public void chime(){Reminders.playGentleAlert(Main.this);}
+        @JavascriptInterface public void markAlerted(String key){Reminders.claimAlert(Main.this,key);}
         @JavascriptInterface public String status() throws JSONException{
             NotificationManager n=getSystemService(NotificationManager.class);
             return new JSONObject().put("notifications",n.areNotificationsEnabled()&&n.getNotificationChannel(Reminders.CHANNEL).getImportance()!=0)
