@@ -201,6 +201,10 @@ final class Plan {
             int restMin=Math.max(1,c.optInt("rest",fallbackMinutes>0?fallbackMinutes:5));
             long end=Math.min(now+restMin*60000L,midnight);
             if(end<=now)return false;
+            if("enjoy".equals(c.optString("first"))&&!"enjoy".equals(c.optString("step"))){
+                int rounds=Math.max(1,c.optInt("rounds",1));
+                c.put("index",Math.min(rounds,Math.max(1,c.optInt("index",1))+1));
+            }
             c.put("step","enjoy");
             data.put("breakEnd",end);
             day.remove("receipt");
@@ -218,6 +222,9 @@ final class Plan {
         return true;
     }
     static boolean extendReading(JSONObject data,long now,String fallbackTaskId,int extraMinutes,int fallbackWork,int fallbackRest,int fallbackRounds,int fallbackIndex) throws JSONException {
+        return extendReading(data,now,fallbackTaskId,extraMinutes,fallbackWork,fallbackRest,fallbackRounds,fallbackIndex,false);
+    }
+    static boolean extendReading(JSONObject data,long now,String fallbackTaskId,int extraMinutes,int fallbackWork,int fallbackRest,int fallbackRounds,int fallbackIndex,boolean enjoyFirst) throws JSONException {
         if(extraMinutes<1)return false;
         settleSession(data,now,false);
         LocalDate today=dayOf(now);
@@ -259,6 +266,7 @@ final class Plan {
                 .put("work",Math.max(1,fallbackWork))
                 .put("rest",Math.max(1,fallbackRest))
                 .put("rounds",fallbackRounds)
+                .put("first",enjoyFirst?"enjoy":"read")
                 .put("id",taskId)
                 .put("index",fallbackIndex)
                 .put("date",iso)
@@ -276,6 +284,9 @@ final class Plan {
         return true;
     }
     static boolean extendEnjoy(JSONObject data,long now,String fallbackTaskId,int extraMinutes,int fallbackWork,int fallbackRest,int fallbackRounds,int fallbackIndex,boolean wasSingle,int singleLimit) throws JSONException {
+        return extendEnjoy(data,now,fallbackTaskId,extraMinutes,fallbackWork,fallbackRest,fallbackRounds,fallbackIndex,wasSingle,singleLimit,false);
+    }
+    static boolean extendEnjoy(JSONObject data,long now,String fallbackTaskId,int extraMinutes,int fallbackWork,int fallbackRest,int fallbackRounds,int fallbackIndex,boolean wasSingle,int singleLimit,boolean enjoyFirst) throws JSONException {
         if(extraMinutes<1)return false;
         LocalDate today=dayOf(now);
         String iso=today.toString();
@@ -294,6 +305,7 @@ final class Plan {
                     .put("work",Math.max(1,fallbackWork))
                     .put("rest",Math.max(1,fallbackRest))
                     .put("rounds",Math.max(1,fallbackRounds))
+                    .put("first",enjoyFirst?"enjoy":"read")
                     .put("id",fallbackTaskId)
                     .put("index",Math.max(1,fallbackIndex))
                     .put("date",iso)
@@ -329,7 +341,8 @@ final class Plan {
             return true;
         }
         int workMin=Math.max(1,c.optInt("work",20));
-        int nextIndex=c.optInt("index",1)+1;
+        boolean enjoyFirst="enjoy".equals(c.optString("first"));
+        int nextIndex=enjoyFirst?Math.max(1,c.optInt("index",1)):(c.optInt("index",1)+1);
         if(nextIndex>c.optInt("rounds",1))c.put("rounds",nextIndex);
         long midnight=at(today.plusDays(1),"00:00");
         int maxSec=(int)Math.max(0L,(midnight-now)/1000L);

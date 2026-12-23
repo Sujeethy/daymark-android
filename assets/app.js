@@ -272,7 +272,7 @@ function settings(){
     '<h3>Android access</h3>'+permission('notifications','Notifications','Routine and review alerts')+permission('exact','Alarms & reminders','Without access, alerts may arrive late.')+permission('usage','Usage access','Screen time and unlocks')+(withShield?permission('service','Accessibility','Daymark Shield'):'')+
     (access.notifications?btn('grant:test','Send a test notification','manage'):'')+
     settingsPlan()+'<h3>Personalize</h3>'+btn('templates','Manage routines'+svg('right',18),'line')+btn('examples','Browse examples'+svg('right',18),'line')+
-    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.3 · Saved on this device only. Uninstalling clears your history.</p>','settings')
+    '<p>Daymark '+(withShield?'Shield':'Tracker')+' 2.3.1 · Saved on this device only. Uninstalling clears your history.</p>','settings')
 }
 function appList(){
   if(!phone)return tell('App selection is available in the Android app.')

@@ -104,6 +104,35 @@ public class PlanTest {
         expect(Plan.endCycle(rData,rStart+910000),"endCycle");
         expect(!rData.has("session")&&!rData.has("cycle")&&!rData.has("breakEnd"),"endCycle clears state");
 
+        // Enjoy-first 2-round lifecycle
+        JSONObject eData=new JSONObject().put("plan",new JSONArray().put(readTask));
+        eData.put("cycle",new JSONObject().put("work",1).put("rest",1).put("rounds",2).put("first","enjoy")
+            .put("id","rd").put("index",1).put("date",monday.toString()).put("step","enjoy"));
+        eData.put("breakEnd",rStart+60000);
+        // Repeated startEnjoy while already in enjoy step must not double-increment index
+        expect(Plan.startEnjoy(eData,rStart+60000,"rd",1),"startEnjoy idempotent while enjoying");
+        expect(eData.getJSONObject("cycle").getInt("index")==1,"index stays 1 while already enjoying");
+        // Enjoy 1 -> Read 1 (keeps index 1)
+        expect(Plan.startNextRead(eData,rStart+60000),"enjoy-first startNextRead round 1");
+        expect(eData.getJSONObject("cycle").getInt("index")==1,"enjoy-first read 1 keeps index 1");
+        expect(eData.getJSONObject("session").getInt("limit")==60,"enjoy-first read 1 limit 60s");
+        expect(Plan.settleSession(eData,rStart+120000,false),"enjoy-first read 1 settled");
+        expect("rest".equals(eData.getJSONObject("cycle").optString("step"))&&eData.getJSONObject("cycle").getInt("index")==1,"enjoy-first moves to rest at index 1");
+        // Read 1 complete -> Enjoy 2 (increments index to 2)
+        expect(Plan.startEnjoy(eData,rStart+120000,"rd",1),"enjoy-first startEnjoy round 2");
+        expect(eData.getJSONObject("cycle").getInt("index")==2,"enjoy-first enjoy 2 increments index to 2");
+        // Enjoy 2 -> Read 2 (keeps index 2)
+        expect(Plan.startNextRead(eData,rStart+180000),"enjoy-first startNextRead round 2");
+        expect(eData.getJSONObject("cycle").getInt("index")==2,"enjoy-first read 2 keeps index 2");
+        expect(eData.getJSONObject("session").getInt("limit")==120,"enjoy-first read 2 limit 120s");
+        // Read 2 finishes cycle
+        expect(Plan.settleSession(eData,rStart+240000,false),"enjoy-first read 2 settled");
+        expect(!eData.has("cycle"),"enjoy-first cycle removed after round 2");
+        expect("rd".equals(eData.getJSONObject("history").getJSONObject(monday.toString()).optString("receipt")),"enjoy-first receipt set");
+        // extendReading with enjoyFirst=true restores first="enjoy"
+        expect(Plan.extendReading(eData,rStart+250000,"rd",2,1,1,2,2,true),"enjoy-first extendReading restore");
+        expect("enjoy".equals(eData.getJSONObject("cycle").optString("first")),"restored cycle keeps first=enjoy");
+
         System.out.println("Plan tests passed");
     }
 }

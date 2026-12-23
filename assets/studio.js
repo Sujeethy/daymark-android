@@ -44,7 +44,7 @@ function spotlight(s,d){
  const resting=c&&c.step==='enjoy'&&state.breakEnd>Date.now()
  const resumeAfterBreak=c?.single&&c.limit>value(t)
  const cycleAction=resting?'focus':c?.single?resumeAfterBreak?'restDone:resume':'restDone':c?.step==='rest'?'rest':c?.step==='read'?'resumeCycle':'nextRead'
- const cycleLabel=resting?'View break':c?.single?resumeAfterBreak?'Resume timer':'Done':c?.step==='rest'?'Take a break':c?.step==='read'?'Resume reading':'Start next round'
+ const cycleLabel=resting?'View break':c?.single?resumeAfterBreak?'Resume timer':'Done':c?.step==='rest'?'Take a break':c?.step==='read'?'Resume reading':c?.first==='enjoy'?'Start reading':'Start next round'
  const act=!is?'today':!t?s.ts.length?'review:'+d:'add':active?'focus':c?cycleAction:inQueue?'queueStart':paused?'continue:'+t.id:'do:'+t.id
  const guide=t&&!active&&!c&&guideBoundary(t)
  const label=!is?'Back to today':!t?s.ts.length?'Review day':'Add routine':active?'Open timer':c?cycleLabel:guide?.early?'Starts '+showTime(guide.q.from):guide&&guide.left<=0?'Replan':t.kind==='check'?'Check in':t.kind==='count'?'Log '+amount(t,t.step):(value(t)||paused?'Resume':'Start')+' · '+mins(Math.ceil(Math.min(guide?.left??Infinity,intentLimit(t)-value(t))/60)*60)+(paused?' left':'')

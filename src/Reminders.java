@@ -42,13 +42,15 @@ public class Reminders extends BroadcastReceiver {
         int singleLimit;
         boolean canResume;
         int loggedMinutes;
+        boolean enjoyFirst;
 
         void writeTo(Intent i){
             i.putExtra("pKind",kind).putExtra("pKey",alertKey).putExtra("pTaskId",taskId)
              .putExtra("pTaskName",taskName).putExtra("pWork",workMin).putExtra("pRest",restMin)
              .putExtra("pRounds",rounds).putExtra("pIndex",index).putExtra("pLast",isLastRound)
              .putExtra("pSingle",single).putExtra("pSingleLimit",singleLimit)
-             .putExtra("pCanResume",canResume).putExtra("pLoggedMin",loggedMinutes);
+             .putExtra("pCanResume",canResume).putExtra("pLoggedMin",loggedMinutes)
+             .putExtra("pEnjoyFirst",enjoyFirst);
         }
         static PhaseInfo fromIntent(Intent i){
             PhaseInfo info=new PhaseInfo();
@@ -66,6 +68,7 @@ public class Reminders extends BroadcastReceiver {
             info.singleLimit=i.getIntExtra("pSingleLimit",0);
             info.canResume=i.getBooleanExtra("pCanResume",false);
             info.loggedMinutes=i.getIntExtra("pLoggedMin",0);
+            info.enjoyFirst=i.getBooleanExtra("pEnjoyFirst",false);
             return info;
         }
         private static String nonNull(String s){return s==null?"":s;}
@@ -85,6 +88,7 @@ public class Reminders extends BroadcastReceiver {
                 info.rounds=Math.max(1,c.optInt("rounds",1));
                 info.index=Math.max(1,c.optInt("index",1));
                 info.isLastRound=info.index>=info.rounds;
+                info.enjoyFirst="enjoy".equals(c.optString("first"));
             }else{
                 info.kind="timer_done";
                 info.alertKey="timer:"+id+":"+endMs;
@@ -107,6 +111,7 @@ public class Reminders extends BroadcastReceiver {
                 info.rounds=Math.max(1,c.optInt("rounds",1));
                 info.index=Math.max(1,c.optInt("index",1));
                 info.isLastRound=info.index>=info.rounds;
+                info.enjoyFirst="enjoy".equals(c.optString("first"));
                 info.loggedMinutes=task!=null?Math.max(0,p.value(task)/60):0;
             }else if(p.isSingleBreak()){
                 String id=c.optString("id");
@@ -137,6 +142,7 @@ public class Reminders extends BroadcastReceiver {
                 return isLastRound?roundInfo+"Start a break or keep reading a bit more.":roundInfo+"Start enjoying "+restMin+" min or add more reading time.";
             }
             if("enjoy_done".equals(kind)){
+                if(enjoyFirst)return "Ready for round "+index+" reading ("+workMin+" min), or enjoy a few more minutes?";
                 return isLastRound?"Continue enjoying or start another "+workMin+" min reading round?":"Ready for round "+(index+1)+", or enjoy a few more minutes?";
             }
             if("break_done".equals(kind)){
@@ -379,13 +385,13 @@ public class Reminders extends BroadcastReceiver {
                     changed=Plan.startEnjoy(data,now,info.taskId,info.restMin>0?info.restMin:(extraMinutes>0?extraMinutes:5));
                     break;
                 case ACTION_EXTEND_READ:
-                    changed=Plan.extendReading(data,now,info.taskId,extraMinutes>0?extraMinutes:5,info.workMin,info.restMin,info.rounds,info.index);
+                    changed=Plan.extendReading(data,now,info.taskId,extraMinutes>0?extraMinutes:5,info.workMin,info.restMin,info.rounds,info.index,info.enjoyFirst);
                     break;
                 case ACTION_START_READ:
                     changed=Plan.startNextRead(data,now);
                     break;
                 case ACTION_EXTEND_ENJOY:
-                    changed=Plan.extendEnjoy(data,now,info.taskId,extraMinutes>0?extraMinutes:5,info.workMin,info.restMin,info.rounds,info.index,info.single,info.singleLimit);
+                    changed=Plan.extendEnjoy(data,now,info.taskId,extraMinutes>0?extraMinutes:5,info.workMin,info.restMin,info.rounds,info.index,info.single,info.singleLimit,info.enjoyFirst);
                     break;
                 case ACTION_END_CYCLE:
                     changed=Plan.endCycle(data,now);

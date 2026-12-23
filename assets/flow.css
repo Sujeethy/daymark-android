@@ -57,4 +57,6 @@ header{height:60px}
 #restClock{border:1px solid #abffea77;background:#09182dbc;border-radius:100%;width:155px;height:155px;font-size:35px;box-shadow:0 0 0 9px #8cd4ff14,0 0 0 22px #a5ceff12}
 .extendRow{display:flex;gap:10px;margin-top:10px}
 .extendRow button{flex:1;justify-content:center}
+.startOrder{margin-top:6px}
+.startOrder button{flex:1;font-size:14px;padding:11px 12px}
 @media(max-width:355px){.segments button{padding:8px}.shortcuts .cycle{font-size:13px}}
